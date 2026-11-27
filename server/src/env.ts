@@ -1,0 +1,31 @@
+import 'dotenv/config';
+import { z } from 'zod';
+
+const schema = z.object({
+  DATABASE_URL: z.string().min(1),
+  SUPABASE_URL: z.string().url(),
+  SUPABASE_SERVICE_ROLE_KEY: z.string().min(1),
+  REDIS_URL: z.string().optional().default(''),
+  JWT_ACCESS_SECRET: z.string().min(32, 'JWT_ACCESS_SECRET must be at least 32 chars'),
+  JWT_REFRESH_SECRET: z.string().min(32, 'JWT_REFRESH_SECRET must be at least 32 chars'),
+  PORT: z.coerce.number().default(4000),
+  CLIENT_ORIGIN: z.string().default('http://localhost:5173'),
+  NODE_ENV: z.string().default('development'),
+  // ── Calls: optional TURN relay (comma-separated urls). Without it, calls use free STUN only. ──
+  TURN_URLS: z.string().optional().default(''),
+  TURN_USERNAME: z.string().optional().default(''),
+  TURN_CREDENTIAL: z.string().optional().default(''),
+  // Production: serve the built web app from this folder (single deployment, same-origin cookies).
+  CLIENT_DIST: z.string().optional().default('../client/dist'),
+});
+
+const parsed = schema.safeParse(process.env);
+if (!parsed.success) {
+  console.error('❌ Invalid environment configuration (see server/.env.example):');
+  for (const issue of parsed.error.issues) console.error(`  • ${issue.path.join('.')}: ${issue.message}`);
+  process.exit(1);
+}
+
+export const env = parsed.data;
+export const isProd = env.NODE_ENV === 'production';
+export const clientOrigins = env.CLIENT_ORIGIN.split(',').map((s) => s.trim());

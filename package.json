@@ -1,0 +1,14 @@
+{
+  "name": "vschat",
+  "private": true,
+  "description": "VSChat: end-to-end encrypted chat, calls and watch parties",
+  "scripts": {
+    "build": "npm ci --prefix server --include=dev && npm ci --prefix client --include=dev && npm run build --prefix client && npm run db:generate --prefix server",
+    "start": "npm start --prefix server",
+    "dev:server": "npm run dev --prefix server",
+    "dev:client": "npm run dev --prefix client"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

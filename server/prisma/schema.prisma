@@ -1,0 +1,119 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum Presence {
+  ONLINE
+  IDLE
+  DND
+  INVISIBLE
+}
+
+enum ActivityType {
+  PLAYING
+  LISTENING
+  WATCHING
+  STREAMING
+  CODING
+  CUSTOM
+}
+
+enum FriendStatus {
+  PENDING
+  ACCEPTED
+}
+
+enum MessageType {
+  TEXT
+  IMAGE
+  VIEW_ONCE
+  CALL // encrypted call-log entry ("Missed video call", "Voice call · 12:03")
+}
+
+model User {
+  id            String   @id @default(cuid())
+  email         String   @unique
+  // Argon2 hash of a client-derived auth key. The raw password never reaches the server.
+  authHash      String
+  username      String   @unique // stored lowercase
+  displayName   String
+  bio           String   @default("")
+  avatarUrl     String?
+  bannerUrl     String?
+  accentColor   String   @default("#7c5cff")
+  presence      Presence @default(ONLINE)
+  customStatus  String   @default("")
+  statusEmoji   String   @default("")
+  activityType  ActivityType?
+  activityName  String?
+  activityStart DateTime?
+
+  // End-to-end encryption material. Private key is wrapped client-side with a
+  // password-derived key the server never sees.
+  publicKey     String
+  wrappedPrivKey String
+  keySalt       String
+  keyIv         String
+
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  refreshTokens RefreshToken[]
+  sentRequests  Friendship[] @relation("requester")
+  recvRequests  Friendship[] @relation("addressee")
+  sentMessages  Message[]    @relation("sender")
+  recvMessages  Message[]    @relation("recipient")
+}
+
+model RefreshToken {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique
+  userAgent String    @default("")
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+}
+
+model Friendship {
+  id          String       @id @default(cuid())
+  requesterId String
+  addresseeId String
+  requester   User         @relation("requester", fields: [requesterId], references: [id], onDelete: Cascade)
+  addressee   User         @relation("addressee", fields: [addresseeId], references: [id], onDelete: Cascade)
+  status      FriendStatus @default(PENDING)
+  createdAt   DateTime     @default(now())
+  acceptedAt  DateTime?
+
+  @@unique([requesterId, addresseeId])
+  @@index([addresseeId, status])
+}
+
+model Message {
+  id             String      @id @default(cuid())
+  conversationId String // sorted "userA:userB"
+  senderId       String
+  recipientId    String
+  sender         User        @relation("sender", fields: [senderId], references: [id], onDelete: Cascade)
+  recipient      User        @relation("recipient", fields: [recipientId], references: [id], onDelete: Cascade)
+  type           MessageType @default(TEXT)
+  ciphertext     String // base64 AES-GCM ciphertext of the JSON payload
+  iv             String
+  mediaPath      String? // storage path of encrypted blob
+  viewedAt       DateTime? // view-once consumed
+  readAt         DateTime?
+  editedAt       DateTime?
+  deletedAt      DateTime?
+  createdAt      DateTime    @default(now())
+
+  @@index([conversationId, createdAt])
+}
