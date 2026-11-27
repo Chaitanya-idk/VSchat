@@ -95,7 +95,7 @@ sec(
     title: 'Access tokens are short-lived',
     scenario: 'Long-lived bearer tokens widen the window for stolen-token abuse (they cannot be revoked).',
     expected: 'exp − iat ≤ 15 minutes.',
-    repro: ['Decode the accessToken returned by POST /api/auth/login and compare exp and iat.'],
+    repro: ['Decode the accessToken returned by POST /api/auth/google and compare exp and iat.'],
   },
   async () => {
     const { iat, exp } = jwt.decode(A.token) as { iat: number; exp: number };

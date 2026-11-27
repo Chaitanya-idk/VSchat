@@ -1,4 +1,4 @@
-import { b64, json, makeFriends, makeUser, prisma, req, sendText } from '../support/harness.js';
+import { json, keyBundle, makeFriends, makeUser, prisma, req, sendText } from '../support/harness.js';
 import { category, check, expectStatus } from '../support/sec.js';
 
 const sec = category('SQL injection');
@@ -26,18 +26,18 @@ async function dbIntact(users: number) {
 sec(
   {
     id: 'SQLI-01',
-    title: 'Login email field is not injectable',
-    scenario: 'Classic auth bypass: POST /api/auth/login with email "\' OR \'1\'=\'1".',
-    expected: 'HTTP 400/401, never 200 or 500; database unchanged.',
-    repro: ['POST /api/auth/login { email: "\' OR \'1\'=\'1", authKey: "<anything>" }.'],
+    title: 'Sign-in and sign-up fields are not injectable',
+    scenario: 'Injection payloads in the Google credential, the setup token and the chosen username/display name.',
+    expected: 'HTTP 400/401/409, never 200 with a session or 500; database unchanged.',
+    repro: ['POST /api/auth/google { credential: "\' OR \'1\'=\'1…" }.', 'POST /api/auth/google/complete with payloads in setupToken, username and displayName.'],
   },
   async () => {
     const users = await prisma.user.count();
     for (const p of PAYLOADS) {
-      for (const email of [p, `${p}@x.com`, `${A.email}${p}`]) {
-        const res = await req({ method: 'POST', url: '/api/auth/login', payload: { email, authKey: b64(32) } });
-        expectStatus(res, [400, 401], `login with email ${JSON.stringify(email)}`);
-      }
+      const cred = await req({ method: 'POST', url: '/api/auth/google', payload: { credential: `${p}${'x'.repeat(20)}` } });
+      expectStatus(cred, [400, 401], `credential ${JSON.stringify(p)}`);
+      const done = await req({ method: 'POST', url: '/api/auth/google/complete', payload: { setupToken: `${p}${'x'.repeat(20)}`, username: p.slice(0, 20), displayName: p.slice(0, 32), ...keyBundle() } });
+      expectStatus(done, [400, 401], `setup with ${JSON.stringify(p)}`);
     }
     await dbIntact(users);
   },

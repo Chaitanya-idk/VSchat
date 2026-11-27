@@ -39,8 +39,10 @@ enum MessageType {
 model User {
   id            String   @id @default(cuid())
   email         String   @unique
-  // Argon2 hash of a client-derived auth key. The raw password never reaches the server.
-  authHash      String
+  // Google account id ("sub"). Sign-in is Google-only; email is Google-verified.
+  googleSub     String?  @unique
+  // Legacy: Argon2 hash from the old email/password login. Unused for new accounts.
+  authHash      String?
   username      String   @unique // stored lowercase
   displayName   String
   bio           String   @default("")

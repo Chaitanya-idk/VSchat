@@ -1,18 +1,18 @@
-import { app, b64, collect, connect, makeFriends, makeUser, rand, req, sleep } from '../support/harness.js';
+import { app, b64, collect, connect, keyBundle, makeFriends, makeUser, rand, signInAgain, sleep } from '../support/harness.js';
 import { category, check, expectStatus } from '../support/sec.js';
 
 const sec = category('Rate limiting');
 
-/** Fires `n` login attempts from one client IP; returns the status codes. */
+/** Fires `n` sign-in attempts with bogus Google credentials from one client IP; returns the status codes. */
 async function hammerLogin(n: number, ip: string, headers: (i: number) => Record<string, string> = () => ({})) {
   const codes: number[] = [];
   for (let i = 0; i < n; i++) {
     const res = await app.inject({
       method: 'POST',
-      url: '/api/auth/login',
+      url: '/api/auth/google',
       remoteAddress: ip,
       headers: headers(i),
-      payload: { email: `victim-${ip}@sectest.invalid`, authKey: b64(32) },
+      payload: { credential: `forged.${b64(48)}` },
     });
     codes.push(res.statusCode);
   }
@@ -22,10 +22,10 @@ async function hammerLogin(n: number, ip: string, headers: (i: number) => Record
 sec(
   {
     id: 'RL-01',
-    title: 'Login brute force is throttled per client',
-    scenario: 'An attacker guesses passwords for one account as fast as possible.',
+    title: 'Sign-in attempts are throttled per client',
+    scenario: 'An attacker hammers the sign-in endpoint with forged Google credentials.',
     expected: 'After 10 attempts in a minute, further attempts get HTTP 429.',
-    repro: ['POST /api/auth/login with wrong credentials 11 times within a minute from one IP.'],
+    repro: ['POST /api/auth/google with invalid credentials 11 times within a minute from one IP.'],
   },
   async () => {
     const codes = await hammerLogin(12, '203.0.113.10');
@@ -45,7 +45,7 @@ sec(
   async () => {
     await hammerLogin(11, '203.0.113.20');
     const u = await makeUser();
-    const res = await app.inject({ method: 'POST', url: '/api/auth/login', remoteAddress: '203.0.113.21', payload: { email: u.email, authKey: u.authKey } });
+    const res = await signInAgain(u, '203.0.113.21');
     expectStatus(res, 200, 'login from an unthrottled IP');
   },
 );
@@ -53,10 +53,10 @@ sec(
 sec(
   {
     id: 'RL-03',
-    title: 'Spoofed X-Forwarded-For headers cannot bypass the login limit',
+    title: 'Spoofed X-Forwarded-For headers cannot bypass the sign-in limit',
     scenario: 'The attacker sends a new random X-Forwarded-For value with every attempt so each looks like a new client.',
     expected: 'Attempts from the same real connection are still throttled (HTTP 429 after 10).',
-    repro: ['From one machine, POST /api/auth/login 15 times, each with a different "X-Forwarded-For: 1.2.3.<n>" header.', 'Observe no 429 is ever returned.'],
+    repro: ['From one machine, POST /api/auth/google 15 times, each with a different "X-Forwarded-For: 1.2.3.<n>" header.', 'Observe whether a 429 is ever returned.'],
   },
   async () => {
     const codes = await hammerLogin(15, '203.0.113.30', (i) => ({ 'x-forwarded-for': `198.51.100.${i + 1}` }));
@@ -70,12 +70,12 @@ sec(
     title: 'Account creation is throttled',
     scenario: 'Mass registration of spam/bot accounts from one client.',
     expected: 'HTTP 429 after 10 registrations per minute from one IP.',
-    repro: ['POST /api/auth/register 11 times within a minute from one IP (any bodies).'],
+    repro: ['POST /api/auth/google/complete 11 times within a minute from one IP (any bodies).'],
   },
   async () => {
     const codes: number[] = [];
     for (let i = 0; i < 12; i++) {
-      const res = await app.inject({ method: 'POST', url: '/api/auth/register', remoteAddress: '203.0.113.40', payload: { email: 'x' } });
+      const res = await app.inject({ method: 'POST', url: '/api/auth/google/complete', remoteAddress: '203.0.113.40', payload: { setupToken: `x${rand(30)}`, username: `t${rand(10)}`, displayName: 'x', ...keyBundle() } });
       codes.push(res.statusCode);
     }
     check(codes.slice(10).every((c) => c === 429), `registrations 11–12 returned ${codes.slice(10).join(',')}`);

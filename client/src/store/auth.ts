@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { api, onSessionChange, refreshSession, setAccessToken } from '../lib/api';
-import { clearKeyCache, createIdentity, deriveAuthKey, unwrapIdentity } from '../lib/crypto';
+import { clearKeyCache, createIdentity, unwrapIdentity } from '../lib/crypto';
+import { googleSignOut } from '../lib/google';
 import { keystore } from '../lib/keystore';
 import type { Me } from '../lib/types';
 import { queryClient } from '../lib/queryClient';
@@ -12,15 +13,22 @@ interface AuthState {
   status: Status;
   me: Me | null;
   privateKey: CryptoKey | null;
+  /** Set while a new Google user is choosing a username and PIN. */
+  pendingSetup: PendingSetup | null;
   boot(): Promise<void>;
-  login(email: string, password: string): Promise<void>;
-  register(input: { email: string; password: string; username: string; displayName: string }): Promise<void>;
+  googleSignIn(credential: string): Promise<void>;
+  completeSetup(input: { username: string; displayName: string; pin: string }): Promise<void>;
+  cancelSetup(): void;
   unlock(password: string): Promise<void>;
   logout(): Promise<void>;
   patchMe(partial: Partial<Me>): void;
 }
 
 type Session = { accessToken: string; user: Me };
+export interface PendingSetup {
+  setupToken: string;
+  profile: { email: string; name: string; picture: string | null };
+}
 
 export const useAuth = create<AuthState>((set, get) => {
   const applySession = async (s: Session, password?: string) => {
@@ -43,6 +51,7 @@ export const useAuth = create<AuthState>((set, get) => {
     status: 'loading',
     me: null,
     privateKey: null,
+    pendingSetup: null,
 
     async boot() {
       const s = await refreshSession();
@@ -50,24 +59,30 @@ export const useAuth = create<AuthState>((set, get) => {
       await applySession(s);
     },
 
-    async login(email, password) {
-      const authKey = await deriveAuthKey(email, password);
-      const s = await api<Session>('/api/auth/login', { method: 'POST', body: { email, authKey } });
-      try {
-        await applySession(s, password);
-      } catch {
-        throw new Error('Could not unlock your encryption keys');
-      }
+    async googleSignIn(credential) {
+      const r = await api<Session | ({ needsSetup: true } & PendingSetup)>('/api/auth/google', { method: 'POST', body: { credential } });
+      if ('needsSetup' in r) return set({ pendingSetup: { setupToken: r.setupToken, profile: r.profile } });
+      // Existing account: unlocks straight away on a known device, otherwise asks for the PIN.
+      await applySession(r);
     },
 
-    async register({ email, password, username, displayName }) {
-      const [authKey, identity] = await Promise.all([deriveAuthKey(email, password), createIdentity(password)]);
-      const s = await api<Session>('/api/auth/register', {
+    async completeSetup({ username, displayName, pin }) {
+      const pending = get().pendingSetup;
+      if (!pending) throw new Error('Please continue with Google again');
+      // The PIN wraps the E2EE private key in the browser; it is never sent anywhere.
+      const identity = await createIdentity(pin);
+      const s = await api<Session>('/api/auth/google/complete', {
         method: 'POST',
-        body: { email, username, displayName, authKey, ...identity.bundle },
+        body: { setupToken: pending.setupToken, username, displayName, ...identity.bundle },
       });
       await keystore.save(s.user.id, identity.privateKey);
+      set({ pendingSetup: null });
       await applySession(s);
+    },
+
+    cancelSetup() {
+      googleSignOut();
+      set({ pendingSetup: null });
     },
 
     async unlock(password) {
@@ -77,7 +92,7 @@ export const useAuth = create<AuthState>((set, get) => {
       try {
         key = await unwrapIdentity(password, me);
       } catch {
-        throw new Error('Wrong password');
+        throw new Error('Wrong PIN');
       }
       await keystore.save(me.id, key);
       set({ privateKey: key, status: 'ready' });
@@ -91,6 +106,7 @@ export const useAuth = create<AuthState>((set, get) => {
       clearKeyCache();
       disconnectSocket();
       queryClient.clear();
+      googleSignOut();
       localStorage.removeItem('vschat-cache');
       set({ status: 'anon', me: null, privateKey: null });
     },

@@ -31,10 +31,10 @@ sec(
     title: 'Malformed JSON is rejected cleanly',
     scenario: 'Broken JSON bodies trigger parser errors that may disclose internals.',
     expected: 'HTTP 400 with no internals in the body.',
-    repro: ['POST /api/auth/login with Content-Type application/json and body "{bad json".'],
+    repro: ['POST /api/auth/google with Content-Type application/json and body "{bad json".'],
   },
   async () => {
-    const res = await req({ method: 'POST', url: '/api/auth/login', headers: { 'content-type': 'application/json' }, payload: '{bad json' });
+    const res = await req({ method: 'POST', url: '/api/auth/google', headers: { 'content-type': 'application/json' }, payload: '{bad json' });
     expectStatus(res, 400, 'malformed JSON');
     check(leaked(res.body).length === 0, `parser error leaks internals: ${res.body}`);
   },

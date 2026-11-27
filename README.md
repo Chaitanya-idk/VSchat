@@ -12,8 +12,8 @@ server/   Fastify + Socket.IO + Prisma              (auth, friends, ciphertext s
 | Database | Supabase **PostgreSQL** (via Prisma) |
 | File storage | Supabase **Storage** (`profile-media` public, `encrypted-media` private; created automatically) |
 | Cache / presence | **Upstash Redis** (falls back to in-memory when `REDIS_URL` is empty) |
-| Auth | Argon2id + 15-min JWT access token + rotating httpOnly refresh cookie (reuse detection) |
-| E2EE | Web Crypto: ECDH P-256 → HKDF → AES-256-GCM; per-file random keys; password-wrapped private key |
+| Auth | Sign in with Google (verified email) + 15-min JWT access token + rotating httpOnly refresh cookie (reuse detection) |
+| E2EE | Web Crypto: ECDH P-256 → HKDF → AES-256-GCM; per-file random keys; private key wrapped with the user's secret PIN (PBKDF2, never sent to the server) |
 
 ## 1. Create the services
 
@@ -26,7 +26,14 @@ server/   Fastify + Socket.IO + Prisma              (auth, friends, ciphertext s
 **Upstash** (https://console.upstash.com → Create Database → pick the region closest to Supabase)
 - Copy the `rediss://…` connection string → `REDIS_URL`.
 
-## 2. Configure
+## 2. Google Sign-In
+
+1. https://console.cloud.google.com → create a project → **APIs & Services → OAuth consent screen**: External, app name "VSChat", your email; add scopes `email`, `profile`, `openid`; **Publish app**.
+2. **Credentials → Create credentials → OAuth client ID → Web application**.
+   *Authorized JavaScript origins*: `http://localhost:5173` and your live URL (e.g. `https://vschat-gr3p.onrender.com`). No redirect URIs.
+3. Copy the **Client ID** into `GOOGLE_CLIENT_ID` (server `.env` and Render). It is public by design; there is no client secret to store.
+
+## 3. Configure
 
 ```bash
 cd server
@@ -35,7 +42,7 @@ node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"  
 npx prisma db push          # creates the tables in Supabase
 ```
 
-## 3. Run
+## 4. Run
 
 ```bash
 # terminal 1
@@ -44,22 +51,22 @@ cd server && npm run dev     # http://localhost:4000
 cd client && npm run dev     # http://localhost:5173
 ```
 
-On a phone on the same Wi-Fi, open `http://<your-PC-IP>:5173` for chat. **Calls need HTTPS on phones** (browsers block camera/mic on plain http except on `localhost`), so test calls between two browsers on your PC, or deploy (step 5).
+On a phone on the same Wi-Fi, open `http://<your-PC-IP>:5173` for chat. **Calls need HTTPS on phones** (browsers block camera/mic on plain http except on `localhost`), so test calls between two browsers on your PC, or deploy (step 6).
 
-## 4. Calls
+## 5. Calls
 
 No extra account needed. Calls connect directly between devices using free public STUN servers, and media is always encrypted.
 Call setup (SDP/ICE) is sealed with your chat key, so the server can't intercept a call.
 Limitation: on some mobile-data or strict corporate networks a direct connection isn't possible and the call will fail to connect.
 If that happens, you can add any TURN relay later via `TURN_URLS` / `TURN_USERNAME` / `TURN_CREDENTIAL`. No code change is needed.
 
-## 5. Deploy (one HTTPS URL for web + API)
+## 6. Deploy (one HTTPS URL for web + API)
 
 Push this folder to GitHub, then on https://render.com → *New → Blueprint* → pick the repo (`render.yaml` is included).
 Fill in the same values as `server/.env`, plus `CLIENT_ORIGIN` = your Render URL. In production the server also serves the web app.
 (Free Render instances sleep after inactivity; the first load after that takes about 30s.)
 
-## 6. Native apps (real screenshot blocking)
+## 7. Native apps (real screenshot blocking)
 
 Native projects live in `client/android` and `client/ios`. They load your deployed URL:
 ```bash

@@ -1,111 +1,121 @@
+/**
+ * Password & PIN protection. Sign-in is Google-only, so the server holds no
+ * passwords at all; the only secret is the user's PIN, which wraps the E2EE
+ * private key inside the browser. These checks verify nothing password-like
+ * reaches or is stored by the server, and that the PIN key derivation is strong.
+ */
 import { readFileSync } from 'node:fs';
-import argon2 from 'argon2';
-import { b64, json, makeUser, prisma, rand, req } from '../support/harness.js';
+import { googleCredential, json, keyBundle, makeUser, prisma, rand, req } from '../support/harness.js';
 import { category, check, expectStatus } from '../support/sec.js';
 
-const sec = category('Password hashing');
+const sec = category('Password & PIN protection');
 
-const A = await makeUser();
-const row = await prisma.user.findUniqueOrThrow({ where: { id: A.id } });
+const clientCrypto = readFileSync('../client/src/lib/crypto.ts', 'utf8');
+const clientAuth = readFileSync('../client/src/store/auth.ts', 'utf8');
 
 sec(
   {
     id: 'PW-01',
-    title: 'Credentials are stored with Argon2id',
-    scenario: 'Passwords (here: the client-derived auth key) stored in plaintext, with a fast hash (MD5/SHA) or with bcrypt-only.',
-    expected: 'User.authHash is an Argon2id PHC string ($argon2id$…).',
-    repro: ['Register a user.', 'SELECT "authHash" FROM "User" WHERE id = <id>.'],
+    title: 'No password hash is stored for Google accounts',
+    scenario: 'The server keeps password material it does not need (a breach target).',
+    expected: 'New accounts have authHash = null.',
+    repro: ['Sign up with Google.', 'SELECT "authHash" FROM "User" WHERE id = <id>.'],
   },
   async () => {
-    check(row.authHash.startsWith('$argon2id$'), `hash format: ${row.authHash.slice(0, 12)}…`);
-    check(row.authHash !== A.authKey && !row.authHash.includes(A.authKey), 'auth key stored in plaintext');
+    const u = await makeUser();
+    const row = await prisma.user.findUniqueOrThrow({ where: { id: u.id } });
+    check(row.authHash === null, 'a password hash was stored');
   },
 );
 
 sec(
   {
     id: 'PW-02',
-    title: 'Argon2 cost parameters meet OWASP minimums',
-    scenario: 'Weak parameters make offline cracking of a leaked database cheap.',
-    expected: 'm ≥ 19 456 KiB, t ≥ 2, p ≥ 1 (OWASP Password Storage Cheat Sheet).',
-    repro: ['Parse the $argon2id$v=19$m=…,t=…,p=… segment of a stored hash.'],
+    title: 'A PIN or password sent to the API is never stored',
+    scenario: 'A buggy client sends { pin } or { password } during sign-up; the server persists it.',
+    expected: 'The value appears in no column of the new user row and is not echoed back.',
+    repro: ['Complete Google sign-up with extra fields pin: "<marker>" and password: "<marker>".', 'Search the row for <marker>.'],
   },
   async () => {
-    const m = row.authHash.match(/\$m=(\d+),t=(\d+),p=(\d+)\$/);
-    check(m, `cannot parse parameters from ${row.authHash.slice(0, 40)}`);
-    const [mem, t, p] = m.slice(1).map(Number);
-    check(mem >= 19456 && t >= 2 && p >= 1, `weak parameters m=${mem} t=${t} p=${p}`);
+    const marker = `PlainSecret-${rand(10)}!`;
+    const { credential } = googleCredential();
+    const s1 = await req({ method: 'POST', url: '/api/auth/google', payload: { credential } });
+    const username = `t${rand(12)}`;
+    const res = await req({
+      method: 'POST',
+      url: '/api/auth/google/complete',
+      payload: { setupToken: json<{ setupToken: string }>(s1).setupToken, username, displayName: 'Pw', pin: marker, password: marker, ...keyBundle() },
+    });
+    expectStatus(res, 200, 'sign-up with stray secret fields');
+    const user = await prisma.user.findUniqueOrThrow({ where: { username } });
+    check(!JSON.stringify(user).includes(marker), 'raw PIN/password was stored');
+    check(!res.body.includes(marker), 'raw PIN/password echoed back');
   },
 );
 
 sec(
   {
     id: 'PW-03',
-    title: 'Hashes are salted (same secret → different hashes)',
-    scenario: 'Unsalted hashes reveal users with identical passwords and enable rainbow tables.',
-    expected: 'Two accounts registered with the same auth key have different hashes, and both verify.',
-    repro: ['Register two accounts with the same authKey.', 'Compare their authHash values.'],
+    title: 'The PIN never leaves the browser',
+    scenario: 'The client sends the PIN to the server, so a server compromise or log leak exposes it (and with it the encryption key).',
+    expected: 'The sign-up request body contains the wrapped key bundle, never the PIN.',
+    repro: ['Read client/src/store/auth.ts completeSetup(): inspect the /api/auth/google/complete body.'],
   },
   async () => {
-    const shared = b64(32);
-    const ids: string[] = [];
-    for (let i = 0; i < 2; i++) {
-      const u = `t${rand(12)}`;
-      const res = await req({
-        method: 'POST',
-        url: '/api/auth/register',
-        payload: { email: `${u}@sectest.invalid`, username: u, displayName: 'Salt', authKey: shared, publicKey: b64(91), wrappedPrivKey: b64(150), keySalt: b64(16), keyIv: b64(12) },
-      });
-      expectStatus(res, 200, 'register');
-      ids.push(json<{ user: { id: string } }>(res).user.id);
-    }
-    const [h1, h2] = await Promise.all(ids.map((id) => prisma.user.findUniqueOrThrow({ where: { id } }).then((u) => u.authHash)));
-    check(h1 !== h2, 'identical hashes for identical secrets (no salt)');
-    check((await argon2.verify(h1, shared)) && (await argon2.verify(h2, shared)), 'hash does not verify its own secret');
-    check(!(await argon2.verify(h1, b64(32))), 'hash verifies a wrong secret');
+    const m = clientAuth.match(/'\/api\/auth\/google\/complete',\s*\{[^]*?body:\s*\{([^}]*)\}/);
+    check(m, 'could not locate the sign-up request body');
+    check(!/\b(pin|password)\b/i.test(m[1]), `request body includes the PIN: ${m[1]}`);
+    check(/identity\.bundle/.test(m[1]), 'request body no longer sends the wrapped key bundle');
   },
 );
 
 sec(
   {
     id: 'PW-04',
-    title: 'A raw password field sent to the API is never stored',
-    scenario: 'A buggy or malicious client sends { password: "…" }; the server persists it somewhere.',
-    expected: 'The value appears in no column of the user’s row.',
-    repro: ['POST /api/auth/register with an extra field password: "<marker>".', 'Search every column of the new User row for <marker>.'],
+    title: 'PIN-to-key derivation is slow and salted',
+    scenario: 'A stolen wrapped key can be brute-forced offline if the PIN derivation is fast or unsalted.',
+    expected: 'PBKDF2-SHA-256 with ≥ 310 000 iterations and a random 16-byte salt per user; AES-256-GCM key wrap.',
+    repro: ['Read client/src/lib/crypto.ts: PBKDF2_ITERATIONS, createIdentity() salt and wrap algorithm.'],
   },
   async () => {
-    const marker = `PlainPassword-${rand(10)}!`;
-    const u = `t${rand(12)}`;
-    const res = await req({
-      method: 'POST',
-      url: '/api/auth/register',
-      payload: { email: `${u}@sectest.invalid`, username: u, displayName: 'Pw', authKey: b64(32), password: marker, publicKey: b64(91), wrappedPrivKey: b64(150), keySalt: b64(16), keyIv: b64(12) },
-    });
-    expectStatus(res, 200, 'register with stray password field');
-    const user = await prisma.user.findUniqueOrThrow({ where: { username: u } });
-    check(!JSON.stringify(user).includes(marker), 'raw password was stored');
-    check(!res.body.includes(marker), 'raw password echoed back');
+    const iters = Number(clientCrypto.match(/PBKDF2_ITERATIONS = ([\d_]+)/)?.[1].replace(/_/g, ''));
+    check(iters >= 310_000, `PBKDF2 iterations ${iters}`);
+    check(/hash: 'SHA-256'/.test(clientCrypto), 'PBKDF2 hash is not SHA-256');
+    check(/const salt = random\(16\)/.test(clientCrypto), 'salt is not a random 16 bytes');
+    check(/name: 'AES-GCM', length: 256/.test(clientCrypto), 'wrap key is not AES-256-GCM');
   },
 );
 
 sec(
   {
     id: 'PW-05',
-    title: 'The browser never sends the real password (client-side key derivation)',
-    scenario: 'The server sees passwords, so a server compromise or log leak exposes them and the E2EE key wrap.',
-    expected: 'Client derives a separate auth key with PBKDF2-SHA-256 ≥ 310 000 iterations and a per-email salt; the login/register calls send authKey, not password.',
-    repro: ['Read client/src/lib/crypto.ts (deriveAuthKey, PBKDF2_ITERATIONS).', 'Read client/src/store/auth.ts: request bodies use authKey.'],
+    title: 'The sign-up form requires a PIN of at least 8 characters',
+    scenario: 'Short PINs (e.g. 4–6 digits) can be brute-forced offline from a leaked wrapped key.',
+    expected: 'The client refuses PINs shorter than 8 characters.',
+    repro: ['Open the sign-up step and enter a 6-character PIN; observe the error.', 'See client/src/pages/AuthPage.tsx submit().'],
   },
   async () => {
-    const crypto = readFileSync('../client/src/lib/crypto.ts', 'utf8');
-    const iters = Number(crypto.match(/PBKDF2_ITERATIONS = ([\d_]+)/)?.[1].replace(/_/g, ''));
-    check(iters >= 310_000, `PBKDF2 iterations ${iters}`);
-    check(/hash: 'SHA-256'/.test(crypto) && /vschat:auth:/.test(crypto), 'auth key derivation changed (algorithm or domain separation)');
-    const auth = readFileSync('../client/src/store/auth.ts', 'utf8');
-    // Only the request body object matters (local variables named "password" never leave the device).
-    const bodies = [...auth.matchAll(/'\/api\/auth\/(?:login|register)',\s*\{[^]*?body:\s*\{([^}]*)\}/g)].map((m) => m[1]);
-    check(bodies.length === 2, 'could not locate login/register request bodies');
-    check(bodies.every((b) => b.includes('authKey') && !/\bpassword\b/.test(b)), `a request body includes the raw password: ${bodies.join(' | ')}`);
+    const page = readFileSync('../client/src/pages/AuthPage.tsx', 'utf8');
+    const min = Number(page.match(/if \(pin\.length < (\d+)\)/)?.[1]);
+    check(min >= 8, `minimum PIN length is ${min || 'not enforced'}`);
+  },
+);
+
+sec(
+  {
+    id: 'PW-06',
+    title: 'Stored key material is only the wrapped (encrypted) private key',
+    scenario: 'The server stores or returns the raw private key, defeating end-to-end encryption.',
+    expected: 'The user row holds publicKey, wrappedPrivKey, keySalt and keyIv exactly as uploaded; no other key field; other users never receive the wrapped key.',
+    repro: ['Sign up; read the row; as a friend, GET /api/friends and search for wrappedPrivKey.'],
+  },
+  async () => {
+    const bundle = keyBundle();
+    const { credential } = googleCredential();
+    const s1 = await req({ method: 'POST', url: '/api/auth/google', payload: { credential } });
+    const username = `t${rand(12)}`;
+    await req({ method: 'POST', url: '/api/auth/google/complete', payload: { setupToken: json<{ setupToken: string }>(s1).setupToken, username, displayName: 'K', privateKey: 'RAW-KEY', ...bundle } });
+    const row = await prisma.user.findUniqueOrThrow({ where: { username } });
+    check(row.wrappedPrivKey === bundle.wrappedPrivKey && !JSON.stringify(row).includes('RAW-KEY'), 'unexpected key material stored');
   },
 );

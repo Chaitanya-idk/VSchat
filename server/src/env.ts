@@ -20,6 +20,8 @@ const schema = z.object({
   TURN_CREDENTIAL: z.string().optional().default(''),
   // Production: serve the built web app from this folder (single deployment, same-origin cookies).
   CLIENT_DIST: z.string().optional().default('../client/dist'),
+  // Google Sign-In OAuth client id (Google Cloud Console → APIs & Services → Credentials).
+  GOOGLE_CLIENT_ID: z.string().optional().default(''),
   // Number of reverse proxies in front of the server (Render/Railway/Nginx = 1). Empty = trust none,
   // so a client-supplied X-Forwarded-For can never change the IP used for rate limiting.
   TRUST_PROXY: z.string().optional().default(''),

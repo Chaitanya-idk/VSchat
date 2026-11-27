@@ -1,4 +1,4 @@
-import { b64, makeFriends, makeUser, req } from '../support/harness.js';
+import { b64, googleCredential, makeFriends, makeUser, req, signInAgain } from '../support/harness.js';
 import { category, check, expectStatus } from '../support/sec.js';
 
 const sec = category('CSRF');
@@ -57,10 +57,10 @@ sec(
     title: 'Refresh cookie has safe attributes',
     scenario: 'A session cookie readable by scripts or sent on every cross-site request enables theft or CSRF.',
     expected: 'HttpOnly, scoped to Path=/api/auth, SameSite set (Lax in development; None only together with Secure in production).',
-    repro: ['POST /api/auth/login and inspect the Set-Cookie header.'],
+    repro: ['Sign in with Google (POST /api/auth/google) and inspect the Set-Cookie header.'],
   },
   async () => {
-    const res = await req({ method: 'POST', url: '/api/auth/login', payload: { email: A.email, authKey: A.authKey } });
+    const res = await signInAgain(A);
     const raw = String(res.headers['set-cookie'] ?? '');
     check(/HttpOnly/i.test(raw), `cookie is not HttpOnly: ${raw}`);
     check(/Path=\/api\/auth/i.test(raw), `cookie path is not /api/auth: ${raw}`);
@@ -100,17 +100,17 @@ sec(
 sec(
   {
     id: 'CSRF-06',
-    title: 'HTML form posts (text/plain, urlencoded) cannot log in',
+    title: 'HTML form posts (text/plain, urlencoded) cannot sign in',
     scenario: 'A classic auto-submitting <form> posts credentials with a "simple" content type to avoid CORS preflight.',
     expected: 'Not accepted (4xx).',
-    repro: ['POST /api/auth/login with Content-Type text/plain and application/x-www-form-urlencoded bodies.'],
+    repro: ['POST /api/auth/google with Content-Type text/plain and application/x-www-form-urlencoded bodies carrying a valid credential.'],
   },
   async () => {
     for (const [type, body] of [
-      ['text/plain', JSON.stringify({ email: A.email, authKey: A.authKey })],
-      ['application/x-www-form-urlencoded', `email=${encodeURIComponent(A.email)}&authKey=${encodeURIComponent(A.authKey)}`],
+      ['text/plain', JSON.stringify({ credential: googleCredential({ sub: A.googleSub, email: A.email }).credential })],
+      ['application/x-www-form-urlencoded', `credential=${encodeURIComponent(googleCredential({ sub: A.googleSub, email: A.email }).credential)}`],
     ]) {
-      const res = await req({ method: 'POST', url: '/api/auth/login', headers: { 'content-type': type, origin: EVIL }, payload: body });
+      const res = await req({ method: 'POST', url: '/api/auth/google', headers: { 'content-type': type }, payload: body });
       check(res.statusCode >= 400 && res.statusCode < 500, `${type} login returned ${res.statusCode}`);
     }
   },

@@ -28,7 +28,7 @@ Hangout and privacy carry equal weight. Everything friends exchange (messages, p
 
 ## Capabilities and Constraints
 
-- Email + password accounts, unique usernames, friend requests by username.
+- Google sign-in only (verified email), unique usernames, friend requests by username. A secret PIN (never sent to the server) unlocks the end-to-end encryption key on new devices.
 - E2EE 1:1 chat with images, view-once photos (one view, 10 seconds, watermarked), typing indicators, read receipts, message deletion.
 - Profiles: avatar, banner, display name, bio, accent color, presence (Online, Idle, Do Not Disturb, Invisible), custom status with emoji, Discord-style activity ("Playing …").
 - Voice/video calls, screen share with audio, minimized call window, call history in chat.

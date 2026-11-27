@@ -25,6 +25,8 @@ services:
         sync: false
       - key: REDIS_URL
         sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false # Google OAuth client id (Web application)
       - key: JWT_ACCESS_SECRET
         generateValue: true
       - key: JWT_REFRESH_SECRET

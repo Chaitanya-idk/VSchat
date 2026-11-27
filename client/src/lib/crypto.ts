@@ -3,10 +3,9 @@
  *
  *  • Each user has an ECDH P-256 key pair. The public key lives on the server.
  *  • The private key is encrypted ("wrapped") in the browser with a key derived
- *    from the password, so the server only stores an unreadable blob. This lets
- *    you log in on a new device and still read your chats.
- *  • The password itself never leaves the device: login sends a separate
- *    PBKDF2-derived "auth key", so the server can't unwrap your private key.
+ *    from the user's secret PIN, so the server only stores an unreadable blob.
+ *    Signing in with Google on a new device + the PIN restores your chats.
+ *  • The PIN never leaves the device, so the server can't unwrap your private key.
  *  • Two friends derive the same AES-256-GCM key via ECDH + HKDF. Every message
  *    gets a fresh random IV, and the conversation id is bound in as AAD.
  *  • Every image gets its own random AES key, which is sent inside the encrypted message.
@@ -38,12 +37,6 @@ async function pbkdf2(password: string, salt: Uint8Array<ArrayBuffer>, usage: 'b
   const params = { name: 'PBKDF2', hash: 'SHA-256', salt, iterations: PBKDF2_ITERATIONS };
   if (usage === 'bits') return crypto.subtle.deriveBits(params, base, 256);
   return crypto.subtle.deriveKey(params, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
-}
-
-/** What we send to the server instead of the password. */
-export async function deriveAuthKey(email: string, password: string) {
-  const bits = (await pbkdf2(password, enc.encode(`vschat:auth:${email.trim().toLowerCase()}`), 'bits')) as ArrayBuffer;
-  return b64.encode(bits);
 }
 
 export interface KeyBundle {

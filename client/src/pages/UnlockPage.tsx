@@ -31,7 +31,8 @@ export function UnlockPage() {
         <Avatar user={me} size={72} />
         <h1 className="mt-4 text-xl font-bold">Unlock your messages</h1>
         <p className="mt-1 text-sm text-muted">
-          Enter your password to decrypt your keys on this device, <span className="text-text">@{me.username}</span>.
+          Enter your secret PIN to decrypt your messages on this device, <span className="text-text">@{me.username}</span>.
+          <span className="mt-2 block text-xs">Created your account before Google sign-in? Your PIN is your old password.</span>
         </p>
       </div>
       <form onSubmit={submit} className="mt-6 space-y-3">
@@ -44,7 +45,8 @@ export function UnlockPage() {
             value={pw}
             onChange={(e) => setPw(e.target.value)}
             className="h-11 w-full bg-transparent outline-none"
-            placeholder="Password"
+            placeholder="Secret PIN"
+            aria-label="Secret PIN"
           />
         </div>
         {error && <p className="text-sm text-dnd">{error}</p>}

@@ -4,7 +4,7 @@ import cookie from '@fastify/cookie';
 import rateLimit from '@fastify/rate-limit';
 import { clientOrigins, isProd, trustProxy } from './env.js';
 import { redis } from './cache.js';
-import { authRoutes } from './routes/auth.js';
+import { authRoutes, type AuthRouteOptions } from './routes/auth.js';
 import { userRoutes } from './routes/users.js';
 import { friendRoutes } from './routes/friends.js';
 import { messageRoutes } from './routes/messages.js';
@@ -12,7 +12,7 @@ import { rtcRoutes } from './routes/rtc.js';
 import { serveClient } from './static.js';
 
 /** Builds the HTTP app (no listening, no realtime). Used by the server entrypoint and the test suite. */
-export async function buildApp() {
+export async function buildApp(auth: AuthRouteOptions = {}) {
   const options: FastifyServerOptions = { logger: { level: isProd ? 'info' : 'warn' } };
   // Trust exactly N proxy hops (the rightmost N X-Forwarded-For entries); never the client-supplied ones.
   if (trustProxy) {
@@ -56,7 +56,7 @@ export async function buildApp() {
 
   app.get('/api/health', async () => ({ ok: true }));
 
-  await app.register(authRoutes);
+  await app.register(authRoutes, auth);
   await app.register(userRoutes);
   await app.register(friendRoutes);
   await app.register(messageRoutes);
