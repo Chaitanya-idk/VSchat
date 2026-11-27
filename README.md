@@ -76,6 +76,18 @@ npm run ios          # macOS + Xcode only
 - **Phase 2:** voice and video calls, screen sharing with audio, mute, camera on/off, front/back camera flip, mic/camera/speaker selection, echo cancellation and noise suppression, speaking indicators, connection-quality bars and adaptive bitrate, auto-reconnect when switching networks, a draggable self-view, a minimized call window so you can keep chatting, ringtones, incoming-call notifications, busy and missed-call handling, encrypted call history in the chat with call-back, Ctrl+Shift+M to mute, and the screen stays awake during calls.
 - **Phase 3:** watch parties (YouTube or a direct video link) with shared play, pause and seek, drift correction, late-join sync and emoji reactions, all end-to-end encrypted. Also native Android and iOS shells and single-URL deployment.
 
+## Security tests
+
+```bash
+cd server
+npm run test:security          # all 85 checks
+npm run test:security -- 06    # one category (file name contains "06")
+```
+
+85 automated checks in 11 categories (`server/test/security/`): authentication, authorization/IDOR, SQL injection, XSS, CSRF, session/JWT, API security, file uploads, password hashing, rate limiting, privacy. Each check states its scenario, expected secure behaviour and reproduction steps, and the run writes `server/SECURITY_REPORT.md` (git-ignored).
+
+The suite never touches real data: it boots an embedded in-memory PostgreSQL (PGlite), uses in-memory file storage and cache, creates random synthetic accounts, and refuses to start if pointed at a non-local database.
+
 ## Security model (honest version)
 - The server stores only ciphertext for messages and photos. It never receives your password (only a separate PBKDF2-derived auth key), so it cannot unwrap your private key.
 - Forgetting your password means old messages cannot be decrypted. There is deliberately no recovery path.

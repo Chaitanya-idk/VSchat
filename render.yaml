@@ -11,6 +11,8 @@ services:
     envVars:
       - key: NODE_ENV
         value: production
+      - key: TRUST_PROXY
+        value: "1" # Render puts exactly one proxy in front of the app
       - key: CLIENT_ORIGIN
         sync: false # your Render URL, e.g. https://vschat.onrender.com
       - key: DATABASE_URL

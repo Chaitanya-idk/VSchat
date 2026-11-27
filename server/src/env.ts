@@ -1,4 +1,7 @@
-import 'dotenv/config';
+import dotenv from 'dotenv';
+
+// Tests must never read the real .env (production database, storage and Redis).
+if (process.env.NODE_ENV !== 'test') dotenv.config();
 import { z } from 'zod';
 
 const schema = z.object({
@@ -17,6 +20,11 @@ const schema = z.object({
   TURN_CREDENTIAL: z.string().optional().default(''),
   // Production: serve the built web app from this folder (single deployment, same-origin cookies).
   CLIENT_DIST: z.string().optional().default('../client/dist'),
+  // Number of reverse proxies in front of the server (Render/Railway/Nginx = 1). Empty = trust none,
+  // so a client-supplied X-Forwarded-For can never change the IP used for rate limiting.
+  TRUST_PROXY: z.string().optional().default(''),
+  // 'memory' keeps uploads in process memory (test suite only).
+  STORAGE_DRIVER: z.enum(['supabase', 'memory']).default('supabase'),
 });
 
 const parsed = schema.safeParse(process.env);
@@ -27,5 +35,23 @@ if (!parsed.success) {
 }
 
 export const env = parsed.data;
+
+// Safety net: the test suite may only ever talk to a local throwaway database and in-memory storage.
+if (env.NODE_ENV === 'test') {
+  const host = (() => {
+    try {
+      return new URL(env.DATABASE_URL).hostname;
+    } catch {
+      return '';
+    }
+  })();
+  if (!['127.0.0.1', 'localhost', '::1'].includes(host) || env.STORAGE_DRIVER !== 'memory' || env.REDIS_URL) {
+    console.error('❌ Refusing to run tests against a non-local database, real storage or real Redis.');
+    process.exit(1);
+  }
+}
 export const isProd = env.NODE_ENV === 'production';
 export const clientOrigins = env.CLIENT_ORIGIN.split(',').map((s) => s.trim());
+
+/** Fastify trustProxy value: a hop count, never `true` (which trusts any spoofed X-Forwarded-For). */
+export const trustProxy: number | false = /^\d+$/.test(env.TRUST_PROXY) && Number(env.TRUST_PROXY) > 0 ? Number(env.TRUST_PROXY) : false;

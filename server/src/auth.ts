@@ -58,8 +58,16 @@ export async function consumeRefresh(signed: string | undefined): Promise<string
   if (row.expiresAt < new Date()) return null;
   if (row.revokedAt) {
     // A page reloaded mid-refresh can resend the token it was just replacing.
-    // Allow that briefly instead of treating it as theft.
-    if (Date.now() - row.revokedAt.getTime() < REUSE_GRACE_MS) return row.userId;
+    // Allow that briefly, but only while the session it rotated into is still
+    // alive: after logout or theft detection there is no live successor, so the
+    // grace never resurrects a session.
+    if (Date.now() - row.revokedAt.getTime() < REUSE_GRACE_MS) {
+      const successor = await prisma.refreshToken.findFirst({
+        where: { userId: row.userId, revokedAt: null, expiresAt: { gt: new Date() }, createdAt: { gte: row.revokedAt } },
+        select: { id: true },
+      });
+      if (successor) return row.userId;
+    }
     // Real reuse → likely theft. Kill every session for this user.
     await prisma.refreshToken.updateMany({ where: { userId: row.userId, revokedAt: null }, data: { revokedAt: new Date() } });
     return null;

@@ -8,6 +8,10 @@ import { deletePrivate, downloadPrivate, uploadPrivate } from '../storage.js';
 
 const MAX_BLOB = 30 * 1024 * 1024;
 
+/** Exactly the shape POST /api/media issues: "<userId>/<timestamp>-<24 hex>.bin" (no traversal, no other folders). */
+const ownMediaPath = (userId: string, p: string) =>
+  p.startsWith(`${userId}/`) && /^[a-z0-9]+\/\d{10,16}-[0-9a-f]{24}\.bin$/.test(p);
+
 const sendBody = z.object({
   to: z.string().min(1),
   type: z.enum(['TEXT', 'IMAGE', 'VIEW_ONCE', 'CALL']),
@@ -68,12 +72,14 @@ export async function messageRoutes(app: FastifyInstance) {
     const me = req.user.sub;
     const { friendId } = req.params as { friendId: string };
     const q = req.query as { before?: string; limit?: string };
+    const before = q.before ? new Date(q.before) : null;
+    if (before && Number.isNaN(before.getTime())) return reply.code(400).send({ error: 'Invalid cursor' });
     if (!(await areFriends(me, friendId))) return reply.code(403).send({ error: 'Not friends' });
-    const limit = Math.min(Number(q.limit) || 50, 100);
+    const limit = Math.max(1, Math.min(Math.trunc(Number(q.limit)) || 50, 100));
     const rows = await prisma.message.findMany({
       where: {
         conversationId: conversationId(me, friendId),
-        ...(q.before ? { createdAt: { lt: new Date(q.before) } } : {}),
+        ...(before ? { createdAt: { lt: before } } : {}),
       },
       orderBy: { createdAt: 'desc' },
       take: limit,
@@ -99,7 +105,7 @@ export async function messageRoutes(app: FastifyInstance) {
     if (!(await areFriends(me, to))) return reply.code(403).send({ error: 'You can only message friends' });
     const hasMedia = type === 'IMAGE' || type === 'VIEW_ONCE';
     if (hasMedia) {
-      if (!mediaPath || !mediaPath.startsWith(`${me}/`)) return reply.code(400).send({ error: 'Missing media' });
+      if (!mediaPath || !ownMediaPath(me, mediaPath)) return reply.code(400).send({ error: 'Missing media' });
       const reused = await prisma.message.findFirst({ where: { mediaPath }, select: { id: true } });
       if (reused) return reply.code(400).send({ error: 'Media already used' });
     }

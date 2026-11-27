@@ -27,6 +27,15 @@ const IMAGE_TYPES: Record<string, string> = {
   'image/gif': 'gif',
 };
 
+/** Detect the real image type from its leading bytes (never trust the declared Content-Type alone). */
+function sniffImage(buf: Buffer): string | null {
+  if (buf.length >= 8 && buf.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return 'image/png';
+  if (buf.length >= 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return 'image/jpeg';
+  if (buf.length >= 6 && /^GIF8[79]a$/.test(buf.subarray(0, 6).toString('latin1'))) return 'image/gif';
+  if (buf.length >= 12 && buf.subarray(0, 4).toString('latin1') === 'RIFF' && buf.subarray(8, 12).toString('latin1') === 'WEBP') return 'image/webp';
+  return null;
+}
+
 export async function getPublicUser(id: string) {
   const user = await cached(keys.profile(id), 300, () =>
     prisma.user.findUnique({ where: { id }, select: publicUserSelect }),
@@ -66,6 +75,8 @@ export async function userRoutes(app: FastifyInstance) {
       const type = String(req.headers['content-type'] ?? '').split(';')[0];
       const ext = IMAGE_TYPES[type];
       if (!ext || !Buffer.isBuffer(req.body)) return reply.code(400).send({ error: 'Upload a PNG, JPEG, WebP or GIF' });
+      // The bytes must really be the declared image type (blocks HTML/script polyglots).
+      if (sniffImage(req.body) !== type) return reply.code(400).send({ error: 'That file is not a valid image' });
       const path = `${req.user.sub}/${kind}-${crypto.randomBytes(6).toString('hex')}.${ext}`;
       const url = await uploadPublic(path, req.body, type);
       const user = await prisma.user.update({

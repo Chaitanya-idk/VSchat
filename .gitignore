@@ -24,3 +24,7 @@ Thumbs.db
 .impeccable/mocks/
 .impeccable/review/
 .impeccable/config.local.json
+
+# Security test output (may describe open vulnerabilities; do not publish)
+server/test/results/
+server/SECURITY_REPORT.md
