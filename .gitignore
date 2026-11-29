@@ -19,13 +19,6 @@ Thumbs.db
 !.vscode/extensions.json
 .idea/
 
-# Impeccable runtime files (keep PRODUCT.md, DESIGN.md, .impeccable/design.json, .impeccable/surfaces/)
-.impeccable/questions/
-.impeccable/mocks/
-.impeccable/review/
-.impeccable/config.local.json
-
 # Security test output (may describe open vulnerabilities; do not publish)
 server/test/results/
 server/SECURITY_REPORT.md
-googleclientid.txt
