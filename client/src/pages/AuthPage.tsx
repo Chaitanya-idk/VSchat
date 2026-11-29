@@ -7,6 +7,7 @@ import { Tilt } from '../components/fx/Tilt';
 import { api } from '../lib/api';
 import { cn } from '../lib/format';
 import { renderGoogleButton } from '../lib/google';
+import { Landing, SignInStage } from './Landing';
 import { Avatar } from '../components/ui/Avatar';
 import { useAuth } from '../store/auth';
 
@@ -102,22 +103,32 @@ function Field({
   );
 }
 
+/** Signed out: the scrolling landing page, ending in the Google sign-in card.
+ *  New accounts then move to the focused setup card (username + PIN). */
 export function AuthPage() {
   const pending = useAuth((s) => s.pendingSetup);
   return (
-    <AuthShell>
-      <AnimatePresence mode="wait" initial={false}>
-        <motion.div
-          key={pending ? 'setup' : 'google'}
-          initial={{ opacity: 0, x: 12 }}
-          animate={{ opacity: 1, x: 0 }}
-          exit={{ opacity: 0, x: -12 }}
-          transition={{ duration: 0.25, ease: [0.23, 1, 0.32, 1] }}
-        >
-          {pending ? <SetupStep /> : <GoogleStep />}
+    <AnimatePresence mode="wait" initial={false}>
+      {pending ? (
+        <motion.div key="setup" initial={{ opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.5, ease: [0.23, 1, 0.32, 1] }}>
+          <AuthShell>
+            <SetupStep />
+          </AuthShell>
         </motion.div>
-      </AnimatePresence>
-    </AuthShell>
+      ) : (
+        <motion.div key="landing" exit={{ opacity: 0, scale: 1.02 }} transition={{ duration: 0.35 }}>
+          <Landing
+            signIn={
+              <SignInStage>
+                <div className="glass-strong rounded-[28px] border border-white/[0.08] p-6 shadow-[0_40px_80px_-30px_rgb(0_0_0/0.95)] sm:p-8">
+                  <GoogleStep />
+                </div>
+              </SignInStage>
+            }
+          />
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }
 
@@ -158,20 +169,23 @@ function GoogleStep() {
 
   return (
     <>
-      <div className="mb-8">
-        <h1 className="text-[30px] font-extrabold leading-tight tracking-[-0.02em]">
-          Sign in to <span className="text-neon">VSChat</span>
-        </h1>
-        <p className="mt-1.5 text-base text-muted">Use your Google account. New here? You'll pick a username next.</p>
+      <div className="mb-7 text-center">
+        <h2 className="text-[30px] font-extrabold leading-tight tracking-[-0.025em]">
+          Ready when <span className="text-neon">you are.</span>
+        </h2>
+        <p className="mt-2 text-base text-muted">Sign in with Google. New here? You'll pick a username next.</p>
       </div>
 
-      <div className="relative flex min-h-11 justify-center">
-        <div ref={slot} className={cn('w-full transition-opacity', (busy || !ready) && 'opacity-40')} />
-        {(busy || (!ready && !error)) && (
-          <span className="absolute inset-0 flex items-center justify-center">
-            <Loader2 className="h-5 w-5 animate-spin text-muted" />
-          </span>
-        )}
+      {/* Google draws its own button; this frame gives it even padding all round. */}
+      <div className="rounded-full border border-white/10 bg-white/[0.04] p-2 shadow-[inset_0_1px_0_rgb(255_255_255/0.05)] transition-colors hover:border-white/20">
+        <div className="relative flex min-h-[44px] items-center justify-center">
+          <div ref={slot} className={cn('flex w-full justify-center transition-opacity [&_iframe]:!m-0', (busy || !ready) && 'opacity-40')} />
+          {(busy || (!ready && !error)) && (
+            <span className="absolute inset-0 flex items-center justify-center">
+              <Loader2 className="h-5 w-5 animate-spin text-muted" />
+            </span>
+          )}
+        </div>
       </div>
 
       <AnimatePresence>

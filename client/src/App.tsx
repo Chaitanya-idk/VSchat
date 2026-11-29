@@ -42,6 +42,9 @@ export default function App() {
     if (!isAdmin) void boot();
   }, [boot, isAdmin]);
 
+  // Dev only: preview the signed-out landing page without signing out.
+  if (import.meta.env.DEV && window.location.pathname === '/welcome') return <AuthPage />;
+
   if (isAdmin)
     return (
       <Suspense fallback={<Splash />}>

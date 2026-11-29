@@ -10,7 +10,7 @@ export function LogoMark({ size = 40, className }: { size?: number; className?: 
       viewBox="0 0 64 64"
       width={size}
       height={size}
-      className={cn('shrink-0 drop-shadow-[0_0_10px_rgb(111_180_255/0.45)]', className)}
+      className={cn('shrink-0 drop-shadow-[0_0_6px_rgb(111_180_255/0.25)]', className)}
       aria-hidden
     >
       <defs>
@@ -53,7 +53,7 @@ export function Brand({ size = 36, hero = false }: { size?: number; hero?: boole
   );
   if (!hero) return mark;
   return (
-    <div className="glass neon-edge pointer-events-auto inline-flex items-center rounded-2xl py-2.5 pl-3 pr-5 shadow-[0_10px_40px_-12px_rgb(111_180_255/0.45)]">
+    <div className="glass neon-edge pointer-events-auto inline-flex items-center rounded-2xl py-2.5 pl-3 pr-5 shadow-[0_10px_30px_-14px_rgb(0_0_0/0.7)]">
       {mark}
     </div>
   );

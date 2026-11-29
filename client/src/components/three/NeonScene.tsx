@@ -163,11 +163,11 @@ function Network() {
   );
 }
 
-/** Places the rig left-of-centre on wide screens (the form sits on the right), centred on phones. */
-function Rig() {
+/** Places the rig to one side on wide screens (opposite the text), centred on phones. */
+function Rig({ side }: { side: 'left' | 'right' }) {
   const { viewport, size } = useThree();
   const wide = size.width >= 1024;
-  const x = wide ? -viewport.width * 0.2 : 0;
+  const x = wide ? viewport.width * (side === 'left' ? -0.2 : 0.22) : 0;
   const y = wide ? viewport.height * 0.1 : viewport.height * 0.2;
   // Fit the rig into the left column (about 55% of the width) as well as the height.
   const scale = wide ? Math.min(1, viewport.height / 10.5, (viewport.width * 0.55) / 7.5) : Math.min(0.85, viewport.width / 9);
@@ -179,7 +179,7 @@ function Rig() {
   );
 }
 
-export default function NeonScene() {
+export default function NeonScene({ side = 'left' }: { side?: 'left' | 'right' }) {
   return (
     <Canvas
       className="!absolute inset-0"
@@ -196,9 +196,9 @@ export default function NeonScene() {
       <pointLight position={[0, -4, -3]} intensity={30} color={PINK} />
       <Stars radius={60} depth={40} count={phone ? 900 : 2200} factor={3} saturation={0} fade speed={0.6} />
       <Sparkles count={phone ? 30 : 70} scale={[14, 9, 6]} size={2.2} speed={0.35} color={BLUE} opacity={0.65} />
-      <Rig />
+      <Rig side={side} />
       <EffectComposer multisampling={0}>
-        <Bloom mipmapBlur intensity={1.05} luminanceThreshold={0.3} luminanceSmoothing={0.2} radius={0.7} />
+        <Bloom mipmapBlur intensity={0.55} luminanceThreshold={0.3} luminanceSmoothing={0.2} radius={0.7} />
         <Vignette eskil={false} offset={0.2} darkness={0.75} />
       </EffectComposer>
     </Canvas>

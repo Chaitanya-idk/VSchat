@@ -125,7 +125,7 @@ export const MessageItem = memo(function MessageItem({ msg, mine, groupStart, au
         )}
         {(msg.starred || (msg.retention !== 'KEEP' && !msg.deletedAt)) && (
           <p className={cn('mb-1 flex items-center gap-1.5 px-1 text-[11px] text-muted', mine && 'flex-row-reverse')}>
-            {msg.starred && <Star className="h-3 w-3 fill-accent text-accent drop-shadow-[0_0_4px_rgb(111_180_255/0.9)]" aria-label="Starred" />}
+            {msg.starred && <Star className="h-3 w-3 fill-accent text-accent" aria-label="Starred" />}
             {msg.retention === 'AFTER_SEEN_24H' && !msg.starred && (
               <span className="flex items-center gap-1" title="Deleted 24 hours after it is seen">
                 <Hourglass className="h-3 w-3 text-violet" /> {msg.expiresAt ? `until ${formatTime(msg.expiresAt)}` : '24h after seen'}
@@ -145,7 +145,7 @@ export const MessageItem = memo(function MessageItem({ msg, mine, groupStart, au
           </p>
         )}
         {seen && (
-          <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mt-1 px-1 text-xs font-semibold text-accent [text-shadow:0_0_10px_rgb(111_180_255/0.7)]">
+          <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mt-1 px-1 text-xs font-semibold text-accent">
             Seen
           </motion.p>
         )}

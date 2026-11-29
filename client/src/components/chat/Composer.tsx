@@ -108,7 +108,7 @@ export function Composer({ friendId, friendName }: { friendId: string; friendNam
                   onClick={() => setViewOnce((v) => !v)}
                   className={cn(
                     'mt-2 flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-semibold transition',
-                    viewOnce ? 'bg-pink text-white shadow-[0_0_18px_-2px_var(--color-pink)]' : 'bg-elevated text-muted hover:text-text',
+                    viewOnce ? 'bg-pink text-white' : 'bg-elevated text-muted hover:text-text',
                   )}
                 >
                   <Flame className="h-3.5 w-3.5" /> {viewOnce ? 'View once: on' : 'View once: off'}
@@ -122,7 +122,7 @@ export function Composer({ friendId, friendName }: { friendId: string; friendNam
         )}
       </AnimatePresence>
 
-      <div className="glass neon-edge flex items-end gap-2 rounded-2xl px-2 py-1.5 shadow-[0_10px_40px_-15px_rgb(0_0_0/0.9)] transition-shadow duration-300 focus-within:shadow-[0_0_0_1px_rgb(111_180_255/0.5),0_0_40px_-8px_rgb(111_180_255/0.55),0_0_80px_-20px_rgb(139_123_255/0.6)]">
+      <div className="glass neon-edge flex items-end gap-2 rounded-2xl px-2 py-1.5 shadow-[0_10px_40px_-15px_rgb(0_0_0/0.9)] transition-shadow duration-300 focus-within:shadow-[0_0_0_1px_rgb(111_180_255/0.35),0_0_24px_-10px_rgb(111_180_255/0.35)]">
         <button
           onClick={() => fileInput.current?.click()}
           aria-label="Attach image"
