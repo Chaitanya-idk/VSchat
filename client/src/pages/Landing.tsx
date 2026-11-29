@@ -379,7 +379,52 @@ function HeroChat() {
   );
 }
 
+/**
+ * Optional landing photos live in client/public/landing/ (see README there).
+ * Each one is used only if the file exists; otherwise the drawn placeholder stays.
+ */
+const asset = (file: string) => `/landing/${file}`;
+
+function useImageReady(src: string) {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    let live = true;
+    const img = new Image();
+    img.onload = () => live && setReady(true);
+    img.onerror = () => live && setReady(false);
+    img.src = src;
+    return () => {
+      live = false;
+    };
+  }, [src]);
+  return ready;
+}
+
+/** Full-bleed photo layer that fades in once loaded; renders nothing if the file is missing. */
+function PhotoFill({ file, className }: { file: string; className?: string }) {
+  const ready = useImageReady(asset(file));
+  return (
+    <AnimatePresence>
+      {ready && (
+        <motion.img
+          src={asset(file)}
+          alt=""
+          draggable={false}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 0.6 }}
+          className={cn('absolute inset-0 h-full w-full object-cover', className)}
+        />
+      )}
+    </AnimatePresence>
+  );
+}
+
 function MockAvatar({ name, hue, size = 40 }: { name: string; hue: string; size?: number }) {
+  const file = `${name.toLowerCase()}.jpg`;
+  const ready = useImageReady(asset(file));
+  if (ready)
+    return <img src={asset(file)} alt="" draggable={false} style={{ width: size, height: size }} className="shrink-0 rounded-full object-cover" />;
   return (
     <span
       style={{ width: size, height: size }}
@@ -568,10 +613,13 @@ function Calls() {
 
 function CallVisual() {
   const reduce = useReducedMotion();
+  const hasCallPhoto = useImageReady(asset('call-leo.jpg'));
   return (
     <Panel className="p-3 sm:p-3">
       <div className="relative aspect-[4/3] overflow-hidden rounded-[20px] bg-gradient-to-br from-[#16264a] via-[#121c36] to-[#1c1840]">
-        <div className="absolute inset-0 grid place-items-center">
+        <PhotoFill file="call-leo.jpg" />
+        {hasCallPhoto && <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-black/20" />}
+        <div className={cn('absolute inset-0 grid place-items-center', hasCallPhoto && 'hidden')}>
           <div className="relative">
             {!reduce &&
               [0, 1].map((i) => (
@@ -590,6 +638,7 @@ function CallVisual() {
           <div className="grid h-full place-items-center">
             <MockAvatar name="You" hue="from-[#7ab6f2] to-[#7f9bf0]" size={36} />
           </div>
+          <PhotoFill file="call-you.jpg" />
         </div>
       </div>
       <div className="flex items-center justify-center gap-3 py-4">
@@ -623,6 +672,39 @@ function WatchParty() {
   );
 }
 
+/** party.mp4 (muted loop, plays only while on screen), else party.jpg, else the gradient. */
+function PartyMedia({ play }: { play: boolean }) {
+  const video = useRef<HTMLVideoElement>(null);
+  const [videoOk, setVideoOk] = useState(false);
+  const [videoFailed, setVideoFailed] = useState(false);
+  useEffect(() => {
+    const v = video.current;
+    if (!v || !videoOk) return;
+    if (play) void v.play().catch(() => {});
+    else v.pause();
+  }, [play, videoOk]);
+  return (
+    <>
+      {!videoFailed && (
+        <video
+          ref={video}
+          src={asset('party.mp4')}
+          poster={asset('party.jpg')}
+          muted
+          loop
+          playsInline
+          preload="metadata"
+          onLoadedData={() => setVideoOk(true)}
+          onError={() => setVideoFailed(true)}
+          className={cn('absolute inset-0 h-full w-full object-cover transition-opacity duration-700', videoOk ? 'opacity-100' : 'opacity-0')}
+        />
+      )}
+      {videoFailed && <PhotoFill file="party.jpg" />}
+      <div className="absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-black/25" />
+    </>
+  );
+}
+
 function PartyVisual() {
   const ref = useRef<HTMLDivElement>(null);
   const root = useContext(ScrollRoot);
@@ -631,8 +713,9 @@ function PartyVisual() {
     <Panel>
       <div ref={ref}>
         <div className="relative aspect-video overflow-hidden rounded-2xl bg-[radial-gradient(ellipse_at_30%_30%,#3a3f8f,#141a38_60%,#0b1022)]">
+          <PartyMedia play={inView} />
           <div className="absolute inset-0 grid place-items-center">
-            <span className="grid h-14 w-14 place-items-center rounded-full bg-white/15 backdrop-blur">
+            <span className="grid h-14 w-14 place-items-center rounded-full bg-black/25 backdrop-blur">
               <Pause className="h-6 w-6" />
             </span>
           </div>
