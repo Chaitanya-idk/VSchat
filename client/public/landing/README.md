@@ -1,8 +1,9 @@
 # Landing page photos
 
-Drop files into this folder with exactly these names. Each one shows up automatically the
-next time the page loads. Any missing file keeps its drawn placeholder, so you can add them
-one at a time.
+Drop files into this folder with exactly these names (any of .jpg, .jpeg, .png or .webp).
+Each one shows up automatically the next time the page loads. Any missing file keeps its
+drawn placeholder, so you can add them one at a time. If `call-you` is missing, the call's
+self-view uses `you` instead.
 
 | File | Shown as | Shape and size | What to look for |
 |---|---|---|---|

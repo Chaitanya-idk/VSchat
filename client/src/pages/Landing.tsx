@@ -218,8 +218,11 @@ function Hero({ go }: { go(id: string): void }) {
       <motion.div style={{ y: mockY, rotateX: mockRotate, transformPerspective: 1200 }} className="relative mx-auto w-full max-w-[440px]">
         <HeroChat />
         <FloatCard x={sx} y={sy} depth={-28} className="-top-16 left-2 hidden lg:flex" delay={1.6}>
-          <span className="grid h-9 w-9 place-items-center rounded-xl bg-online/15 text-online">
-            <Video className="h-4 w-4" />
+          <span className="relative">
+            <MockAvatar name="Leo" hue="from-[#7fe0c8] to-[#4fa3d9]" size={36} />
+            <span className="absolute -bottom-1 -right-1 grid h-5 w-5 place-items-center rounded-full bg-online text-[#062014] ring-2 ring-panel">
+              <Video className="h-2.5 w-2.5" />
+            </span>
           </span>
           <span>
             <span className="block text-sm font-bold">Leo is calling…</span>
@@ -385,29 +388,55 @@ function HeroChat() {
  */
 const asset = (file: string) => `/landing/${file}`;
 
-function useImageReady(src: string) {
-  const [ready, setReady] = useState(false);
+/** Each photo may be .jpg, .jpeg, .png or .webp. */
+const variants = (base: string) => ['jpg', 'jpeg', 'png', 'webp'].map((ext) => asset(`${base}.${ext}`));
+
+// Resolved lookups are shared, so each name is only probed once per page view.
+const found = new Map<string, Promise<string | null>>();
+function probe(candidates: string[]) {
+  const key = candidates.join('|');
+  let p = found.get(key);
+  if (!p) {
+    p = (async () => {
+      for (const src of candidates) {
+        const ok = await new Promise<boolean>((resolve) => {
+          const img = new Image();
+          img.onload = () => resolve(true);
+          img.onerror = () => resolve(false);
+          img.src = src;
+        });
+        if (ok) return src;
+      }
+      return null;
+    })();
+    found.set(key, p);
+  }
+  return p;
+}
+
+/** First of the given photo names (each in any format) that exists, or null. */
+function usePhoto(...bases: string[]) {
+  const candidates = bases.flatMap(variants);
+  const key = candidates.join('|');
+  const [src, setSrc] = useState<string | null>(null);
   useEffect(() => {
     let live = true;
-    const img = new Image();
-    img.onload = () => live && setReady(true);
-    img.onerror = () => live && setReady(false);
-    img.src = src;
+    void probe(key.split('|')).then((s) => live && setSrc(s));
     return () => {
       live = false;
     };
-  }, [src]);
-  return ready;
+  }, [key]);
+  return src;
 }
 
-/** Full-bleed photo layer that fades in once loaded; renders nothing if the file is missing. */
-function PhotoFill({ file, className }: { file: string; className?: string }) {
-  const ready = useImageReady(asset(file));
+/** Full-bleed photo layer that fades in once loaded; renders nothing if no file exists. */
+function PhotoFill({ names, className }: { names: string[]; className?: string }) {
+  const src = usePhoto(...names);
   return (
     <AnimatePresence>
-      {ready && (
+      {src && (
         <motion.img
-          src={asset(file)}
+          src={src}
           alt=""
           draggable={false}
           initial={{ opacity: 0 }}
@@ -421,10 +450,17 @@ function PhotoFill({ file, className }: { file: string; className?: string }) {
 }
 
 function MockAvatar({ name, hue, size = 40 }: { name: string; hue: string; size?: number }) {
-  const file = `${name.toLowerCase()}.jpg`;
-  const ready = useImageReady(asset(file));
-  if (ready)
-    return <img src={asset(file)} alt="" draggable={false} style={{ width: size, height: size }} className="shrink-0 rounded-full object-cover" />;
+  const src = usePhoto(name.toLowerCase());
+  if (src)
+    return (
+      <img
+        src={src}
+        alt=""
+        draggable={false}
+        style={{ width: size, height: size }}
+        className="shrink-0 rounded-full object-cover ring-2 ring-white/10"
+      />
+    );
   return (
     <span
       style={{ width: size, height: size }}
@@ -613,12 +649,13 @@ function Calls() {
 
 function CallVisual() {
   const reduce = useReducedMotion();
-  const hasCallPhoto = useImageReady(asset('call-leo.jpg'));
+  const hasCallPhoto = !!usePhoto('call-leo');
   return (
     <Panel className="p-3 sm:p-3">
-      <div className="relative aspect-[4/3] overflow-hidden rounded-[20px] bg-gradient-to-br from-[#16264a] via-[#121c36] to-[#1c1840]">
-        <PhotoFill file="call-leo.jpg" />
-        {hasCallPhoto && <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-black/20" />}
+      {/* Widescreen, like a real webcam feed (and the shape of the call photo). */}
+      <div className="relative aspect-video overflow-hidden rounded-[20px] bg-gradient-to-br from-[#16264a] via-[#121c36] to-[#1c1840]">
+        <PhotoFill names={['call-leo']} className="object-[50%_30%]" />
+        {hasCallPhoto && <div className="absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-black/25" />}
         <div className={cn('absolute inset-0 grid place-items-center', hasCallPhoto && 'hidden')}>
           <div className="relative">
             {!reduce &&
@@ -634,11 +671,12 @@ function CallVisual() {
           </div>
         </div>
         <p className="absolute left-4 top-4 rounded-full bg-black/30 px-3 py-1 text-xs font-semibold backdrop-blur">Leo · 12:48</p>
-        <div className="absolute bottom-4 right-4 h-24 w-20 overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-br from-[#2a3a6a] to-[#1a2448] sm:h-28 sm:w-24">
+        {/* Self-view: call-you, or the "You" profile photo when there is no separate selfie. */}
+        <div className="absolute bottom-3 right-3 h-[88px] w-[66px] overflow-hidden rounded-xl border border-white/15 bg-gradient-to-br from-[#2a3a6a] to-[#1a2448] shadow-[0_10px_24px_-8px_rgb(0_0_0/0.8)] sm:h-28 sm:w-[84px]">
           <div className="grid h-full place-items-center">
             <MockAvatar name="You" hue="from-[#7ab6f2] to-[#7f9bf0]" size={36} />
           </div>
-          <PhotoFill file="call-you.jpg" />
+          <PhotoFill names={['call-you', 'you']} className="object-[62%_55%]" />
         </div>
       </div>
       <div className="flex items-center justify-center gap-3 py-4">
@@ -672,34 +710,41 @@ function WatchParty() {
   );
 }
 
-/** party.mp4 (muted loop, plays only while on screen), else party.jpg, else the gradient. */
-function PartyMedia({ play }: { play: boolean }) {
+/**
+ * The party still (any format) shows first; party.mp4 starts downloading only once
+ * the section is on screen, then fades in over it and plays muted while visible.
+ */
+function PartyMedia({ play, onPlaying }: { play: boolean; onPlaying(on: boolean): void }) {
   const video = useRef<HTMLVideoElement>(null);
+  const [requested, setRequested] = useState(false);
   const [videoOk, setVideoOk] = useState(false);
   const [videoFailed, setVideoFailed] = useState(false);
+  useEffect(() => {
+    if (play) setRequested(true);
+  }, [play]);
   useEffect(() => {
     const v = video.current;
     if (!v || !videoOk) return;
     if (play) void v.play().catch(() => {});
     else v.pause();
   }, [play, videoOk]);
+  useEffect(() => onPlaying(videoOk && play), [videoOk, play, onPlaying]);
   return (
     <>
-      {!videoFailed && (
+      <PhotoFill names={['party']} />
+      {requested && !videoFailed && (
         <video
           ref={video}
           src={asset('party.mp4')}
-          poster={asset('party.jpg')}
           muted
           loop
           playsInline
-          preload="metadata"
+          preload="auto"
           onLoadedData={() => setVideoOk(true)}
           onError={() => setVideoFailed(true)}
           className={cn('absolute inset-0 h-full w-full object-cover transition-opacity duration-700', videoOk ? 'opacity-100' : 'opacity-0')}
         />
       )}
-      {videoFailed && <PhotoFill file="party.jpg" />}
       <div className="absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-black/25" />
     </>
   );
@@ -709,16 +754,26 @@ function PartyVisual() {
   const ref = useRef<HTMLDivElement>(null);
   const root = useContext(ScrollRoot);
   const inView = useInView(ref, { root, amount: 0.5 });
+  const [playing, setPlaying] = useState(false);
   return (
     <Panel>
       <div ref={ref}>
         <div className="relative aspect-video overflow-hidden rounded-2xl bg-[radial-gradient(ellipse_at_30%_30%,#3a3f8f,#141a38_60%,#0b1022)]">
-          <PartyMedia play={inView} />
-          <div className="absolute inset-0 grid place-items-center">
-            <span className="grid h-14 w-14 place-items-center rounded-full bg-black/25 backdrop-blur">
+          <PartyMedia play={inView} onPlaying={setPlaying} />
+          {/* The big pause badge only while nothing is moving; a small one once the video plays. */}
+          <div className={cn('absolute inset-0 grid place-items-center transition-opacity duration-500', playing && 'opacity-0')}>
+            <span className="grid h-14 w-14 place-items-center rounded-full bg-black/30 backdrop-blur">
               <Pause className="h-6 w-6" />
             </span>
           </div>
+          <span
+            className={cn(
+              'absolute bottom-3 left-3 grid h-8 w-8 place-items-center rounded-full bg-black/40 backdrop-blur transition-opacity duration-500',
+              !playing && 'opacity-0',
+            )}
+          >
+            <Pause className="h-3.5 w-3.5" />
+          </span>
           <span className="absolute right-3 top-3 flex items-center gap-1.5 rounded-full bg-black/35 px-2.5 py-1 text-[11px] font-semibold backdrop-blur">
             <span className="h-1.5 w-1.5 rounded-full bg-online" /> In sync
           </span>
