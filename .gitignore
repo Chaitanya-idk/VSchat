@@ -22,3 +22,4 @@ Thumbs.db
 # Security test output (may describe open vulnerabilities; do not publish)
 server/test/results/
 server/SECURITY_REPORT.md
+googleclientid.txt
