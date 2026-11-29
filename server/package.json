@@ -9,7 +9,8 @@
     "typecheck": "tsc --noEmit",
     "db:push": "prisma db push",
     "db:generate": "prisma generate",
-    "test:security": "node test/run.mjs"
+    "test:security": "node test/run.mjs",
+    "admin:set": "tsx scripts/set-admin.ts"
   },
   "keywords": [],
   "author": "",

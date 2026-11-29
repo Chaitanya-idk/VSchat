@@ -9,6 +9,9 @@ import { userRoutes } from './routes/users.js';
 import { friendRoutes } from './routes/friends.js';
 import { messageRoutes } from './routes/messages.js';
 import { rtcRoutes } from './routes/rtc.js';
+import { chatRoutes } from './routes/chats.js';
+import { taskRoutes } from './routes/tasks.js';
+import { adminRoutes } from './routes/admin.js';
 import { serveClient } from './static.js';
 
 /** Builds the HTTP app (no listening, no realtime). Used by the server entrypoint and the test suite. */
@@ -61,6 +64,9 @@ export async function buildApp(auth: AuthRouteOptions = {}) {
   await app.register(friendRoutes);
   await app.register(messageRoutes);
   await app.register(rtcRoutes);
+  await app.register(chatRoutes);
+  await app.register(taskRoutes);
+  await app.register(adminRoutes);
   if (isProd) await serveClient(app);
 
   return app;

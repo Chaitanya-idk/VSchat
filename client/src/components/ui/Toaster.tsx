@@ -23,7 +23,7 @@ export function Toaster() {
             exit={{ opacity: 0, y: -10, scale: 0.95 }}
             transition={{ type: 'spring', stiffness: 400, damping: 30 }}
             onClick={() => dismiss(t.id)}
-            className="pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-xl border border-line bg-elevated px-4 py-3 text-left shadow-[0_12px_32px_-8px_rgb(0_0_0/0.55)]"
+            className="glass-strong neon-edge pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-2xl px-4 py-3 text-left shadow-[0_12px_32px_-8px_rgb(0_0_0/0.7)]"
           >
             {icons[t.tone ?? 'info']}
             <div className="min-w-0">

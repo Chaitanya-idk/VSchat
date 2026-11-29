@@ -139,7 +139,7 @@ function ProfileCard({ user, onClose }: { user: PublicUser; onClose(): void }) {
               onClose();
               navigate(`/app/dm/${user.id}`);
             }}
-            className="flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-accent font-semibold text-on-accent transition hover:brightness-110"
+            className="flex h-11 flex-1 items-center justify-center gap-2 btn-neon rounded-xl font-semibold"
           >
             <MessageCircle className="h-4 w-4" /> Message
           </button>

@@ -95,7 +95,7 @@ export function Composer({ friendId, friendName }: { friendId: string; friendNam
             exit={{ opacity: 0, y: 10, height: 0 }}
             className="overflow-hidden"
           >
-            <div className="mb-2 flex items-center gap-3 rounded-2xl border border-line bg-panel p-2">
+            <div className="glass neon-edge mb-2 flex items-center gap-3 rounded-2xl p-2">
               <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-xl">
                 <img src={preview} alt="" className={cn('h-full w-full object-cover transition', viewOnce && 'blur-sm')} />
                 {viewOnce && (
@@ -108,7 +108,7 @@ export function Composer({ friendId, friendName }: { friendId: string; friendNam
                   onClick={() => setViewOnce((v) => !v)}
                   className={cn(
                     'mt-2 flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-semibold transition',
-                    viewOnce ? 'bg-accent text-on-accent' : 'bg-elevated text-muted hover:text-text',
+                    viewOnce ? 'bg-pink text-white shadow-[0_0_18px_-2px_var(--color-pink)]' : 'bg-elevated text-muted hover:text-text',
                   )}
                 >
                   <Flame className="h-3.5 w-3.5" /> {viewOnce ? 'View once: on' : 'View once: off'}
@@ -122,11 +122,11 @@ export function Composer({ friendId, friendName }: { friendId: string; friendNam
         )}
       </AnimatePresence>
 
-      <div className="flex items-end gap-2 rounded-2xl border border-line bg-panel px-2 py-1.5 transition-colors focus-within:border-accent">
+      <div className="glass neon-edge flex items-end gap-2 rounded-2xl px-2 py-1.5 shadow-[0_10px_40px_-15px_rgb(0_0_0/0.9)] transition-shadow duration-300 focus-within:shadow-[0_0_0_1px_rgb(111_180_255/0.5),0_0_40px_-8px_rgb(111_180_255/0.55),0_0_80px_-20px_rgb(139_123_255/0.6)]">
         <button
           onClick={() => fileInput.current?.click()}
           aria-label="Attach image"
-          className="mb-0.5 rounded-full p-2 text-muted transition hover:bg-elevated hover:text-text"
+          className="mb-0.5 rounded-full p-2 text-muted transition hover:bg-accent/10 hover:text-accent"
         >
           <ImagePlus className="h-5 w-5" />
         </button>
@@ -159,7 +159,7 @@ export function Composer({ friendId, friendName }: { friendId: string; friendNam
           animate={{ scale: canSend ? 1 : 0.85, opacity: canSend ? 1 : 0.4 }}
           whileTap={{ scale: 0.9 }}
           disabled={!canSend}
-          className="mb-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent text-on-accent transition-colors hover:bg-accent-strong"
+          className="btn-neon mb-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
         >
           {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <SendHorizontal className="h-4 w-4" />}
         </motion.button>

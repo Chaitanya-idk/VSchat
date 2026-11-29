@@ -76,8 +76,10 @@ export const useAuth = create<AuthState>((set, get) => {
         body: { setupToken: pending.setupToken, username, displayName, ...identity.bundle },
       });
       await keystore.save(s.user.id, identity.privateKey);
-      set({ pendingSetup: null });
+      // Switch to the app first, then drop the setup state: clearing it while the
+      // setup screen is still mounted would re-render it with no profile.
       await applySession(s);
+      set({ pendingSetup: null });
     },
 
     cancelSetup() {

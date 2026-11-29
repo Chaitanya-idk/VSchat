@@ -5,7 +5,7 @@
  *  - a local throwaway database, in-memory storage, in-memory cache
  * src/env.ts additionally refuses to start in test mode if any of these point elsewhere.
  */
-import { TEST_DB_URL } from './constants.js';
+import { ADMIN_TEST_HASH, TEST_DB_URL } from './constants.js';
 
 Object.assign(process.env, {
   NODE_ENV: 'test',
@@ -21,4 +21,7 @@ Object.assign(process.env, {
   METERED_DOMAIN: '',
   METERED_API_KEY: '',
   TURN_URLS: '',
+  ADMIN_USERNAME: 'sec-admin',
+  // scrypt hash of ADMIN_TEST_PASSWORD (see constants.ts)
+  ADMIN_PASSWORD_HASH: ADMIN_TEST_HASH,
 });

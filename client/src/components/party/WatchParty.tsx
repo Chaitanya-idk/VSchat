@@ -51,7 +51,7 @@ export function WatchPartyPanel({ friendId }: { friendId: string }) {
             <p className="font-semibold">{friend.displayName} started a watch party</p>
             <p className="truncate text-xs text-muted">{invite.source.title ?? (invite.source.kind === 'youtube' ? 'YouTube video' : 'Video link')}</p>
           </div>
-          <button onClick={() => join(friendId)} className="rounded-xl bg-accent px-3.5 py-1.5 text-sm font-semibold text-on-accent transition hover:brightness-110">
+          <button onClick={() => join(friendId)} className="btn-neon rounded-xl px-3.5 py-1.5 text-sm font-semibold">
             Join
           </button>
           <button onClick={() => dismiss(friendId)} aria-label="Dismiss" className="rounded-lg p-1.5 text-muted hover:bg-elevated">
@@ -495,7 +495,7 @@ export function StartPartyModal({ open, onClose, friendId, changing }: { open: b
           <button type="button" onClick={onClose} className="rounded-xl px-4 py-2 text-sm text-muted hover:bg-elevated">
             Cancel
           </button>
-          <button disabled={!parsed} className="rounded-xl bg-accent px-4 py-2 text-sm font-semibold text-on-accent transition enabled:hover:brightness-110 disabled:opacity-40">
+          <button disabled={!parsed} className="btn-neon rounded-xl px-4 py-2 text-sm font-semibold disabled:opacity-40">
             {changing ? 'Switch video' : 'Start party'}
           </button>
         </div>

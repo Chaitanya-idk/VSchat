@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import { AlertCircle, Copy, Lock, Trash2 } from 'lucide-react';
-import { memo, useRef, useState } from 'react';
+import { AlertCircle, Copy, EyeOff, Hourglass, Lock, Star, Trash2 } from 'lucide-react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { cn, formatTime } from '../../lib/format';
 import type { ChatMessage, PublicUser } from '../../lib/types';
 import { useChat } from '../../store/chat';
@@ -15,6 +15,7 @@ interface Props {
   groupStart: boolean;
   author: Pick<PublicUser, 'displayName' | 'avatarUrl' | 'accentColor'>;
   seen?: boolean;
+  highlight?: boolean;
 }
 
 const EMOJI_ONLY = /^(\p{Extended_Pictographic}|\p{Emoji_Component}|\s){1,12}$/u;
@@ -37,17 +38,31 @@ function RichText({ text }: { text: string }) {
   );
 }
 
-export const MessageItem = memo(function MessageItem({ msg, mine, groupStart, author, seen }: Props) {
+export const MessageItem = memo(function MessageItem({ msg, mine, groupStart, author, seen, highlight }: Props) {
   const [menu, setMenu] = useState(false);
   const remove = useChat((s) => s.remove);
+  const toggleStar = useChat((s) => s.toggleStar);
   const press = useRef<number | undefined>(undefined);
   const p = msg.payload;
   const isText = p?.t === 'text';
   const emojiOnly = isText && EMOJI_ONLY.test(p.text) && !/^\d+$/.test(p.text.trim());
 
+  // Tapping anywhere else closes the long-press menu (there is no "mouse leave" on a phone).
+  const row = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!menu) return;
+    const close = (e: PointerEvent) => !row.current?.contains(e.target as Node) && setMenu(false);
+    document.addEventListener('pointerdown', close);
+    return () => document.removeEventListener('pointerdown', close);
+  }, [menu]);
+
   // Long-press on touch opens the action menu.
   const touch = {
-    onTouchStart: () => (press.current = window.setTimeout(() => setMenu(true), 450)),
+    onTouchStart: () =>
+      (press.current = window.setTimeout(() => {
+        navigator.vibrate?.(12);
+        setMenu(true);
+      }, 450)),
     onTouchEnd: () => clearTimeout(press.current),
     onTouchMove: () => clearTimeout(press.current),
   };
@@ -84,11 +99,18 @@ export const MessageItem = memo(function MessageItem({ msg, mine, groupStart, au
 
   return (
     <motion.div
+      ref={row}
       layout="position"
-      initial={{ opacity: 0, y: 10, scale: 0.98 }}
-      animate={{ opacity: 1, y: 0, scale: 1 }}
-      transition={{ type: 'spring', stiffness: 500, damping: 38 }}
-      className={cn('group relative flex items-end gap-2.5 px-3 sm:px-6', mine ? 'flex-row-reverse' : 'flex-row', groupStart ? 'mt-5' : 'mt-1')}
+      style={{ transformPerspective: 800, transformOrigin: mine ? 'right bottom' : 'left bottom' }}
+      initial={{ opacity: 0, y: 14, scale: 0.92, rotateX: 25 }}
+      animate={{ opacity: 1, y: 0, scale: 1, rotateX: 0 }}
+      transition={{ type: 'spring', stiffness: 420, damping: 30 }}
+      className={cn(
+        'group relative flex items-end gap-2.5 px-3 transition-colors duration-700 sm:px-6',
+        mine ? 'flex-row-reverse' : 'flex-row',
+        groupStart ? 'mt-5' : 'mt-1',
+        highlight && 'bg-accent/10 shadow-[inset_3px_0_0_var(--color-accent)]',
+      )}
       onMouseLeave={() => setMenu(false)}
       {...touch}
     >
@@ -101,6 +123,21 @@ export const MessageItem = memo(function MessageItem({ msg, mine, groupStart, au
             <span className="tabular">{formatTime(msg.createdAt)}</span>
           </p>
         )}
+        {(msg.starred || (msg.retention !== 'KEEP' && !msg.deletedAt)) && (
+          <p className={cn('mb-1 flex items-center gap-1.5 px-1 text-[11px] text-muted', mine && 'flex-row-reverse')}>
+            {msg.starred && <Star className="h-3 w-3 fill-accent text-accent drop-shadow-[0_0_4px_rgb(111_180_255/0.9)]" aria-label="Starred" />}
+            {msg.retention === 'AFTER_SEEN_24H' && !msg.starred && (
+              <span className="flex items-center gap-1" title="Deleted 24 hours after it is seen">
+                <Hourglass className="h-3 w-3 text-violet" /> {msg.expiresAt ? `until ${formatTime(msg.expiresAt)}` : '24h after seen'}
+              </span>
+            )}
+            {msg.retention === 'DISAPPEARING' && !msg.starred && (
+              <span className="flex items-center gap-1" title="Disappears after it is seen">
+                <EyeOff className="h-3 w-3 text-pink" /> disappearing
+              </span>
+            )}
+          </p>
+        )}
         <div className={cn('transition-opacity', msg.pending && 'opacity-70')}>{content}</div>
         {msg.failed && (
           <p className="mt-1 flex items-center gap-1 text-xs text-dnd">
@@ -108,7 +145,7 @@ export const MessageItem = memo(function MessageItem({ msg, mine, groupStart, au
           </p>
         )}
         {seen && (
-          <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mt-1 px-1 text-xs text-muted">
+          <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mt-1 px-1 text-xs font-semibold text-accent [text-shadow:0_0_10px_rgb(111_180_255/0.7)]">
             Seen
           </motion.p>
         )}
@@ -118,10 +155,15 @@ export const MessageItem = memo(function MessageItem({ msg, mine, groupStart, au
       {!msg.deletedAt && !msg.pending && (
         <div
           className={cn(
-            'flex items-center gap-0.5 self-center rounded-xl border border-line bg-panel p-0.5 shadow-lg transition',
+            'glass-strong neon-edge flex items-center gap-0.5 self-center rounded-xl p-0.5 shadow-lg transition',
             menu ? 'opacity-100' : 'pointer-events-none opacity-0 group-hover:pointer-events-auto group-hover:opacity-100',
           )}
         >
+          {msg.type !== 'VIEW_ONCE' && (
+            <IconBtn label={msg.starred ? 'Unstar' : 'Star'} active={msg.starred} onClick={() => void toggleStar(msg).then(() => setMenu(false))}>
+              <Star className={cn('h-3.5 w-3.5', msg.starred && 'fill-current')} />
+            </IconBtn>
+          )}
           {isText && (
             <IconBtn label="Copy" onClick={() => void navigator.clipboard.writeText(p.text).then(() => setMenu(false))}>
               <Copy className="h-3.5 w-3.5" />
@@ -139,13 +181,13 @@ export const MessageItem = memo(function MessageItem({ msg, mine, groupStart, au
   );
 });
 
-function IconBtn({ children, label, onClick, danger }: { children: React.ReactNode; label: string; onClick(): void; danger?: boolean }) {
+function IconBtn({ children, label, onClick, danger, active }: { children: React.ReactNode; label: string; onClick(): void; danger?: boolean; active?: boolean }) {
   return (
     <button
       aria-label={label}
       title={label}
       onClick={onClick}
-      className={cn('rounded-lg p-1.5 text-muted transition hover:bg-elevated', danger ? 'hover:text-dnd' : 'hover:text-text')}
+      className={cn('rounded-lg p-2.5 transition hover:bg-elevated sm:p-1.5', active ? 'text-accent' : 'text-muted', danger ? 'hover:text-dnd' : 'hover:text-text')}
     >
       {children}
     </button>
@@ -156,12 +198,12 @@ function Bubble({ children, mine, muted }: { children: React.ReactNode; mine: bo
   return (
     <div
       className={cn(
-        'whitespace-pre-wrap break-words rounded-2xl px-4 py-2 text-base leading-relaxed',
+        'whitespace-pre-wrap break-words rounded-2xl px-4 py-2 text-base leading-relaxed transition-transform duration-200 hover:-translate-y-px',
         muted
           ? 'border border-line bg-transparent italic text-muted'
           : mine
-            ? 'rounded-br-md bg-accent text-on-accent'
-            : 'rounded-bl-md bg-elevated text-text',
+            ? 'bubble-mine rounded-br-md'
+            : 'bubble-theirs rounded-bl-md text-text',
       )}
     >
       {children}

@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import { Search, Settings, Users } from 'lucide-react';
+import { Search, Settings, UserPlus, Users } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { NavLink, useParams } from 'react-router-dom';
 import { useConversations, useFriends } from '../../hooks/useData';
@@ -10,6 +10,7 @@ import { decryptWire, useChat } from '../../store/chat';
 import { Avatar } from '../ui/Avatar';
 import { StatusMenu } from '../settings/StatusMenu';
 import { callLabel } from '../chat/CallLog';
+import { Brand } from '../fx/Brand';
 
 export function Sidebar({ onOpenSettings }: { onOpenSettings(): void }) {
   const { data: friendsData } = useFriends();
@@ -29,12 +30,12 @@ export function Sidebar({ onOpenSettings }: { onOpenSettings(): void }) {
 
   return (
     <div className="flex h-full w-full flex-col">
-      <div className="flex h-16 shrink-0 items-center gap-3 bg-accent px-4 text-on-accent">
-        <img src="/favicon.svg" alt="" className="h-9 w-9" />
-        <span className="text-xl font-extrabold tracking-tight">VSChat</span>
+      <div className="relative flex h-16 shrink-0 items-center gap-3 px-4">
+        <Brand size={42} />
+        <span className="pointer-events-none absolute inset-x-4 bottom-0 h-px bg-gradient-to-r from-accent/60 via-violet/40 to-transparent" />
       </div>
-      <div className="flex items-center gap-2 border-b border-line px-3 py-3">
-        <div className="flex h-10 flex-1 items-center gap-2 rounded-lg border border-line bg-bg px-3 text-sm transition-colors focus-within:border-accent">
+      <div className="flex items-center gap-2 px-3 py-3">
+        <div className="flex h-10 flex-1 items-center gap-2 rounded-xl border border-white/[0.07] bg-bg/50 px-3 text-sm transition-all focus-within:border-accent focus-within:shadow-[0_0_20px_-6px_rgb(111_180_255/0.7)]">
           <Search className="h-4 w-4 text-muted" />
           <input
             value={q}
@@ -51,7 +52,7 @@ export function Sidebar({ onOpenSettings }: { onOpenSettings(): void }) {
           className={({ isActive }) =>
             cn(
               'flex items-center gap-3 rounded-lg px-3 py-2.5 font-semibold transition-colors',
-              isActive ? 'bg-elevated text-text' : 'text-muted hover:bg-elevated/60 hover:text-text',
+              isActive ? 'lit-rail text-text' : 'text-muted hover:bg-white/[0.04] hover:text-text',
             )
           }
         >
@@ -63,7 +64,7 @@ export function Sidebar({ onOpenSettings }: { onOpenSettings(): void }) {
                 initial={{ scale: 0 }}
                 animate={{ scale: 1 }}
                 exit={{ scale: 0 }}
-                className="tabular min-w-5 rounded-full bg-dnd px-1.5 text-center text-xs font-bold leading-5 text-white"
+                className="tabular min-w-5 rounded-full bg-dnd px-1.5 text-center text-xs font-bold leading-5 text-white shadow-[0_0_12px_var(--color-dnd)]"
               >
                 {pending}
               </motion.span>
@@ -72,11 +73,22 @@ export function Sidebar({ onOpenSettings }: { onOpenSettings(): void }) {
         </NavLink>
       </nav>
 
-      <p className="px-5 pb-1.5 pt-5 text-xs font-bold text-muted">Direct messages</p>
+      <p className="px-5 pb-1.5 pt-5 text-[11px] font-bold uppercase tracking-[0.14em] text-muted/80">Direct messages</p>
       <div className="scroll-thin flex-1 space-y-0.5 overflow-y-auto px-2 pb-2">
         {rows.length === 0 && (
-          <div className="px-3 py-8 text-center text-sm text-muted">
-            {q ? 'No matches.' : 'Add friends by username to start chatting.'}
+          <div className="px-3 py-10 text-center text-sm text-muted">
+            {q ? (
+              'No matches.'
+            ) : (
+              <>
+                <span className="orb float-y mx-auto mb-5 block h-14 w-14" />
+                <p className="font-semibold text-text">No conversations yet</p>
+                <p className="mt-1">Add friends by their username to start chatting.</p>
+                <NavLink to="/app/friends?tab=add" className="btn-neon mt-5 inline-flex h-11 items-center gap-2 rounded-xl px-5 text-sm font-bold">
+                  <UserPlus className="h-4 w-4" /> Add a friend
+                </NavLink>
+              </>
+            )}
           </div>
         )}
         <motion.div layout className="space-y-0.5">
@@ -147,11 +159,11 @@ function DmRow({ friend, last }: { friend: PublicUser; last?: WireMessage }) {
     <NavLink
       to={`/app/dm/${friend.id}`}
       className={cn(
-        'group flex items-center gap-3 rounded-xl px-2.5 py-2.5 transition-colors',
-        active ? 'bg-elevated' : 'hover:bg-elevated/60',
+        'group flex items-center gap-3 rounded-xl px-2.5 py-2.5 transition-all duration-200',
+        active ? 'lit-rail' : 'hover:translate-x-0.5 hover:bg-white/[0.04]',
       )}
     >
-      <Avatar user={friend} size={44} status={friend.status} ring={active ? 'var(--color-elevated)' : 'var(--color-panel)'} />
+      <Avatar user={friend} size={44} status={friend.status} ring="var(--color-panel)" />
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline gap-2">
           <p className={cn('truncate', unread ? 'font-bold text-text' : 'font-semibold text-text/90')}>{friend.displayName}</p>
@@ -170,7 +182,7 @@ function DmRow({ friend, last }: { friend: PublicUser; last?: WireMessage }) {
             <motion.span
               initial={{ scale: 0 }}
               animate={{ scale: 1 }}
-              className="tabular ml-auto min-w-5 shrink-0 rounded-full bg-accent px-1.5 text-center text-xs font-bold leading-5 text-on-accent"
+              className="btn-neon tabular ml-auto min-w-5 shrink-0 rounded-full px-1.5 text-center text-xs font-bold leading-5"
             >
               {unread > 99 ? '99+' : unread}
             </motion.span>
@@ -201,14 +213,14 @@ function UserPanel({ onOpenSettings }: { onOpenSettings(): void }) {
   const me = useAuth((s) => s.me)!;
   const [menu, setMenu] = useState(false);
   return (
-    <div className="relative border-t border-line bg-bg p-2">
+    <div className="relative border-t border-white/[0.06] bg-bg/40 p-2">
       <StatusMenu open={menu} onClose={() => setMenu(false)} />
       <div className="flex items-center gap-2">
         <button
           onClick={() => setMenu((v) => !v)}
-          className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg p-1.5 text-left transition-colors hover:bg-elevated"
+          className="flex min-w-0 flex-1 items-center gap-2.5 rounded-xl p-1.5 text-left transition-colors hover:bg-white/[0.05]"
         >
-          <Avatar user={me} size={40} status={me.presence} ring="var(--color-bg)" />
+          <Avatar user={me} size={40} status={me.presence} ring="var(--color-panel)" />
           <div className="min-w-0">
             <p className="truncate text-sm font-semibold">{me.displayName}</p>
             <p className="truncate text-xs text-muted">
@@ -221,7 +233,7 @@ function UserPanel({ onOpenSettings }: { onOpenSettings(): void }) {
         <button
           onClick={onOpenSettings}
           aria-label="Settings"
-          className="rounded-lg p-2 text-muted transition-colors hover:bg-elevated hover:text-text"
+          className="rounded-xl p-2 text-muted transition-all hover:rotate-45 hover:bg-white/[0.05] hover:text-accent"
         >
           <Settings className="h-5 w-5" />
         </button>

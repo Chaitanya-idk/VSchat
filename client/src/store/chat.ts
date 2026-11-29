@@ -8,10 +8,21 @@ import { useAuth } from './auth';
 
 interface Conv {
   messages: ChatMessage[];
-  hasMore: boolean;
+  hasMore: boolean; // older messages exist on the server
+  hasNewer: boolean; // newer messages exist (we jumped back in time and are not at "now")
   loaded: boolean;
   loading: boolean;
+  /** Message to scroll to and highlight; nonce re-triggers a jump to the same id. */
+  focus: { id: string; nonce: number } | null;
 }
+
+/**
+ * At most this many messages are held per chat. Scrolling far in one direction
+ * drops pages from the other end (they are re-fetched if you scroll back), so a
+ * long session or a jump years back never grows memory without bound.
+ */
+const WINDOW = 240;
+type Page = { messages: WireMessage[]; hasMore?: boolean; hasNewer?: boolean };
 
 interface ChatState {
   convs: Record<string, Conv>;
@@ -22,6 +33,13 @@ interface ChatState {
   setActive(friendId: string | null): void;
   load(friendId: string): Promise<void>;
   loadOlder(friendId: string): Promise<void>;
+  loadNewer(friendId: string): Promise<void>;
+  jumpTo(friendId: string, messageId: string): Promise<void>;
+  jumpToPresent(friendId: string): Promise<void>;
+  clearFocus(convId: string): void;
+  toggleStar(msg: ChatMessage): Promise<void>;
+  removeIds(convId: string, ids: string[]): void;
+  leave(friendId: string): void;
   sendText(friendId: string, text: string): Promise<void>;
   sendImage(friendId: string, file: File, viewOnce: boolean, caption?: string): Promise<void>;
   sendCallLog(friendId: string, payload: CallPayload): Promise<void>;
@@ -57,7 +75,7 @@ export async function decryptWire(m: WireMessage): Promise<ChatMessage> {
   }
 }
 
-const emptyConv: Conv = { messages: [], hasMore: true, loaded: false, loading: false };
+const emptyConv: Conv = { messages: [], hasMore: true, hasNewer: false, loaded: false, loading: false, focus: null };
 
 export const useChat = create<ChatState>((set, get) => {
   const upd = (convId: string, fn: (c: Conv) => Partial<Conv>) =>
@@ -103,6 +121,10 @@ export const useChat = create<ChatState>((set, get) => {
     activeFriend: null,
 
     setActive(friendId) {
+      if (friendId) {
+        clearTimeout(pendingLeave.get(friendId));
+        pendingLeave.delete(friendId);
+      }
       set({ activeFriend: friendId });
       if (friendId && get().unread[friendId]) {
         set((s) => ({ unread: { ...s.unread, [friendId]: 0 } }));
@@ -119,7 +141,7 @@ export const useChat = create<ChatState>((set, get) => {
       try {
         const res = await api<{ messages: WireMessage[]; hasMore: boolean }>(`/api/messages/${friendId}`);
         const messages = await Promise.all(res.messages.map(decryptWire));
-        upd(convId, () => ({ messages, hasMore: res.hasMore, loaded: true, loading: false }));
+        upd(convId, () => ({ messages, hasMore: res.hasMore, hasNewer: false, loaded: true, loading: false }));
       } catch {
         upd(convId, () => ({ loading: false }));
       }
@@ -135,10 +157,103 @@ export const useChat = create<ChatState>((set, get) => {
         const before = encodeURIComponent(c.messages[0].createdAt);
         const res = await api<{ messages: WireMessage[]; hasMore: boolean }>(`/api/messages/${friendId}?before=${before}`);
         const older = await Promise.all(res.messages.map(decryptWire));
-        upd(convId, (cur) => ({ messages: [...older, ...cur.messages], hasMore: res.hasMore, loading: false }));
+        upd(convId, (cur) => {
+          const all = [...older, ...cur.messages];
+          // Over the window: drop the newest end; it is re-fetched when scrolling back down.
+          const trimmed = all.length > WINDOW;
+          return { messages: trimmed ? all.slice(0, WINDOW) : all, hasMore: res.hasMore, hasNewer: cur.hasNewer || trimmed, loading: false };
+        });
       } catch {
         upd(convId, () => ({ loading: false }));
       }
+    },
+
+    async loadNewer(friendId) {
+      const me = useAuth.getState().me!;
+      const convId = conversationId(me.id, friendId);
+      const c = get().convs[convId];
+      if (!c?.hasNewer || c.loading || !c.messages.length) return;
+      upd(convId, () => ({ loading: true }));
+      try {
+        const after = encodeURIComponent(c.messages.at(-1)!.createdAt);
+        const res = await api<Page>(`/api/messages/${friendId}?after=${after}`);
+        const newer = await Promise.all(res.messages.map(decryptWire));
+        upd(convId, (cur) => {
+          const seen = new Set(cur.messages.map((m) => m.id));
+          const all = [...cur.messages, ...newer.filter((m) => !seen.has(m.id))];
+          const trimmed = all.length > WINDOW;
+          return { messages: trimmed ? all.slice(-WINDOW) : all, hasNewer: !!res.hasNewer, hasMore: cur.hasMore || trimmed, loading: false };
+        });
+      } catch {
+        upd(convId, () => ({ loading: false }));
+      }
+    },
+
+    async jumpTo(friendId, messageId) {
+      const me = useAuth.getState().me!;
+      const convId = conversationId(me.id, friendId);
+      const c = get().convs[convId];
+      // Already on screen: just scroll to it.
+      if (c?.messages.some((m) => m.id === messageId)) {
+        upd(convId, () => ({ focus: { id: messageId, nonce: Date.now() } }));
+        return;
+      }
+      upd(convId, () => ({ loading: true }));
+      try {
+        const res = await api<Page>(`/api/messages/${friendId}/around/${messageId}`);
+        const messages = await Promise.all(res.messages.map(decryptWire));
+        upd(convId, () => ({
+          messages,
+          hasMore: !!res.hasMore,
+          hasNewer: !!res.hasNewer,
+          loaded: true,
+          loading: false,
+          focus: { id: messageId, nonce: Date.now() },
+        }));
+      } catch (e) {
+        upd(convId, () => ({ loading: false }));
+        throw e;
+      }
+    },
+
+    async jumpToPresent(friendId) {
+      const me = useAuth.getState().me!;
+      const convId = conversationId(me.id, friendId);
+      set((s) => ({ convs: { ...s.convs, [convId]: emptyConv } }));
+      await get().load(friendId);
+    },
+
+    clearFocus(convId) {
+      upd(convId, () => ({ focus: null }));
+    },
+
+    async toggleStar(msg) {
+      const starred = !msg.starred;
+      get().patchMessage(msg.conversationId, msg.id, { starred });
+      try {
+        await api(`/api/messages/${msg.id}/star`, { method: starred ? 'POST' : 'DELETE' });
+        void queryClient.invalidateQueries({ queryKey: ['stars'] });
+      } catch {
+        get().patchMessage(msg.conversationId, msg.id, { starred: !starred });
+      }
+    },
+
+    removeIds(convId, ids) {
+      const gone = new Set(ids);
+      upd(convId, (c) => ({ messages: c.messages.filter((m) => !gone.has(m.id)) }));
+      touchConversations();
+    },
+
+    leave(friendId) {
+      // Short grace period: re-entering the same chat (or React re-mounting it) cancels the leave.
+      clearTimeout(pendingLeave.get(friendId));
+      pendingLeave.set(
+        friendId,
+        window.setTimeout(() => {
+          pendingLeave.delete(friendId);
+          if (get().activeFriend !== friendId) void api(`/api/messages/${friendId}/leave`, { method: 'POST' }).catch(() => {});
+        }, 1500),
+      );
     },
 
     async sendText(friendId, text) {
@@ -197,11 +312,14 @@ export const useChat = create<ChatState>((set, get) => {
       if (!me) return;
       const friendId = m.senderId === me.id ? m.recipientId : m.senderId;
       const dm = await decryptWire(m);
-      // Our own echo from another tab/device: replace any matching optimistic message.
-      upd(m.conversationId, (c) => ({
-        messages: c.messages.filter((x) => !(x.pending && x.senderId === m.senderId && sameContent(x, dm))),
-      }));
-      insert(m.conversationId, dm);
+      // Viewing an older stretch (after a jump): don't splice "now" onto it; it loads when they scroll down.
+      if (!get().convs[m.conversationId]?.hasNewer) {
+        // Our own echo from another tab/device: replace any matching optimistic message.
+        upd(m.conversationId, (c) => ({
+          messages: c.messages.filter((x) => !(x.pending && x.senderId === m.senderId && sameContent(x, dm))),
+        }));
+        insert(m.conversationId, dm);
+      }
       touchConversations();
       if (m.senderId !== me.id) {
         get().setTyping(friendId, false);
@@ -243,6 +361,8 @@ export const useChat = create<ChatState>((set, get) => {
   };
 });
 
+const pendingLeave = new Map<string, number>();
+
 /** Object URLs of images we just sent, so they show without re-downloading. */
 export const localPreviews = new Map<string, string>();
 
@@ -260,6 +380,9 @@ function optimistic(convId: string, me: string, to: string, type: ChatMessage['t
     readAt: null,
     editedAt: null,
     deletedAt: null,
+    retention: 'KEEP',
+    expiresAt: null,
+    starred: false,
     createdAt: new Date().toISOString(),
     payload,
     pending: true,

@@ -29,6 +29,13 @@ enum FriendStatus {
   ACCEPTED
 }
 
+/// How long messages in a chat live. Stamped on each message when it is sent.
+enum Retention {
+  KEEP // stored until deleted
+  AFTER_SEEN_24H // deleted 24 hours after the recipient reads it
+  DISAPPEARING // deleted once read and the reader leaves the chat (1 hour after reading at most)
+}
+
 enum MessageType {
   TEXT
   IMAGE
@@ -62,6 +69,11 @@ model User {
   wrappedPrivKey String
   keySalt       String
   keyIv         String
+  // Second copy of the private key, wrapped with the user's recovery key (forgotten PIN).
+  // The recovery key, like the PIN, only ever exists on the user's side.
+  recoveryWrappedKey String?
+  recoverySalt       String?
+  recoveryIv         String?
 
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
@@ -115,7 +127,51 @@ model Message {
   readAt         DateTime?
   editedAt       DateTime?
   deletedAt      DateTime?
+  retention      Retention   @default(KEEP)
+  expiresAt      DateTime? // set once the message is read under a non-KEEP retention
   createdAt      DateTime    @default(now())
+  stars          MessageStar[]
+
+  @@index([conversationId, createdAt])
+  @@index([expiresAt])
+}
+
+/// Per-user star. A message starred by either person is never auto-deleted.
+model MessageStar {
+  userId    String
+  messageId String
+  message   Message  @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@id([userId, messageId])
+  @@index([userId, createdAt, messageId]) // keyset pagination of "my starred messages"
+}
+
+/// Settings shared by the two people in a conversation.
+model ChatSettings {
+  conversationId String    @id // sorted "userA:userB"
+  retention      Retention @default(KEEP)
+  updatedById    String?
+  updatedAt      DateTime  @updatedAt
+}
+
+/// Shared planner task for one conversation. Title and notes are end-to-end
+/// encrypted with the conversation key; only scheduling times are plaintext.
+model Task {
+  id             String    @id @default(cuid())
+  conversationId String
+  ciphertext     String
+  iv             String
+  done           Boolean   @default(false)
+  dueAt          DateTime?
+  remindAt       DateTime?
+  alarm          Boolean   @default(false) // ring until dismissed instead of a gentle reminder
+  timerEndsAt    DateTime?
+  timerSeconds   Int?
+  createdById    String
+  updatedById    String
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
 
   @@index([conversationId, createdAt])
 }

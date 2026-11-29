@@ -59,8 +59,20 @@ export async function renderGoogleButton(el: HTMLElement, onCredential: (credent
   await loadScript();
   const g = window.google!.accounts.id;
   g.initialize({ client_id: id, callback: (r) => onCredential(r.credential), ux_mode: 'popup', auto_select: false, itp_support: true });
-  el.replaceChildren();
-  g.renderButton(el, { theme: 'filled_black', size: 'large', text: 'continue_with', shape: 'pill', logo_alignment: 'center', width: Math.min(400, el.clientWidth || 320) });
+  // Google draws the button at a fixed pixel width, so redraw it whenever its slot
+  // changes size (the card animates in and the layout reflows on resize).
+  let drawn = 0;
+  const draw = () => {
+    const w = Math.max(200, Math.min(400, Math.floor(el.clientWidth || 320)));
+    if (Math.abs(w - drawn) < 4) return;
+    drawn = w;
+    el.replaceChildren();
+    g.renderButton(el, { theme: 'filled_black', size: 'large', text: 'continue_with', shape: 'pill', logo_alignment: 'center', width: w });
+  };
+  draw();
+  const ro = new ResizeObserver(draw);
+  ro.observe(el);
+  return () => ro.disconnect();
 }
 
 /** After logout, stop Google from silently picking the same account next time. */

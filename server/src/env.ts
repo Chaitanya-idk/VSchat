@@ -25,6 +25,9 @@ const schema = z.object({
   // Number of reverse proxies in front of the server (Render/Railway/Nginx = 1). Empty = trust none,
   // so a client-supplied X-Forwarded-For can never change the IP used for rate limiting.
   TRUST_PROXY: z.string().optional().default(''),
+  // Admin panel login (/admin). Set both with `npm run admin:set -- <user> <password>`; unset = panel off.
+  ADMIN_USERNAME: z.string().optional().default(''),
+  ADMIN_PASSWORD_HASH: z.string().optional().default(''),
   // 'memory' keeps uploads in process memory (test suite only).
   STORAGE_DRIVER: z.enum(['supabase', 'memory']).default('supabase'),
 });

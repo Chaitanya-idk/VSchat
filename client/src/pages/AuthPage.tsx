@@ -1,88 +1,86 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import { AtSign, Check, KeyRound, Loader2, Lock, ShieldCheck, User, X } from 'lucide-react';
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { AtSign, Check, KeyRound, Loader2, Lock, Popcorn, ShieldCheck, User, Video, X } from 'lucide-react';
+import { lazy, Suspense, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { Backdrop } from '../components/fx/Backdrop';
+import { Brand } from '../components/fx/Brand';
+import { Tilt } from '../components/fx/Tilt';
 import { api } from '../lib/api';
 import { cn } from '../lib/format';
 import { renderGoogleButton } from '../lib/google';
 import { Avatar } from '../components/ui/Avatar';
 import { useAuth } from '../store/auth';
 
+const NeonScene = lazy(() => import('../components/three/NeonScene'));
+
+const FEATURES = [
+  { icon: Lock, label: 'End-to-end encrypted', tone: 'text-accent' },
+  { icon: Video, label: 'HD calls & screenshare', tone: 'text-violet' },
+  { icon: Popcorn, label: 'Watch parties', tone: 'text-pink' },
+];
+
 export function AuthShell({ children }: { children: ReactNode }) {
   return (
-    <div className="app-h grid overflow-hidden bg-bg lg:grid-cols-[1.1fr_1fr]">
-      <aside className="relative hidden overflow-hidden border-r border-line bg-panel lg:block">
-        <RouteMap />
-        <div className="absolute inset-x-0 top-0 flex items-center gap-3 bg-accent px-8 py-4 text-on-accent">
-          <img src="/favicon.svg" alt="" className="h-8 w-8" />
-          <span className="text-xl font-extrabold tracking-tight">VSChat</span>
-        </div>
-        <div className="absolute inset-x-0 bottom-0 border-t border-line bg-panel px-10 pb-10 pt-8">
-          <p className="max-w-md text-4xl font-extrabold leading-[1.05] tracking-[-0.03em] text-text">
-            Your friends, still running after midnight.
-          </p>
-          <p className="mt-4 max-w-md text-base leading-relaxed text-muted">
-            Messages, calls and watch parties with the people you choose. Sealed end to end, so only the two of you can read them.
-          </p>
-        </div>
-      </aside>
-      <main className="scroll-thin flex flex-col overflow-y-auto px-5 py-10 sm:px-10">
-        {/* my-auto centres when it fits and scrolls from the top when it does not */}
-        <div className="mx-auto my-auto w-full max-w-sm">
-          <div className="mb-8 flex items-center gap-3 lg:hidden">
-            <img src="/favicon.svg" alt="" className="h-9 w-9" />
-            <span className="text-xl font-extrabold tracking-tight">VSChat</span>
-          </div>
-          <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, ease: [0.23, 1, 0.32, 1] }}>
-            {children}
-          </motion.div>
-        </div>
-      </main>
-    </div>
-  );
-}
+    <div className="app-h relative overflow-hidden">
+      <Backdrop />
+      <Suspense fallback={null}>
+        <NeonScene />
+      </Suspense>
+      {/* Keeps the form legible over the scene. */}
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-bg via-bg/50 to-transparent lg:bg-gradient-to-l lg:from-bg/85 lg:via-bg/20 lg:to-transparent" />
+      <div className="pointer-events-none absolute inset-y-0 left-0 hidden w-[60%] bg-[radial-gradient(ellipse_at_0%_100%,rgb(5_8_18/0.92)_0%,rgb(5_8_18/0.55)_35%,transparent_65%)] lg:block" />
 
-/** Authored night-network map: friends as route lines meeting at shared stops. */
-function RouteMap() {
-  const lines = [
-    { c: '#2ec4b6', d: 'M-20 170 H220 Q260 170 260 210 V330 Q260 370 300 370 H760' },
-    { c: '#6fb4ff', d: 'M120 -20 V250 Q120 290 160 290 H420 Q460 290 460 330 V720' },
-    { c: '#3ad07a', d: 'M-20 470 H300 Q340 470 340 430 V330 Q340 290 380 290 H760' },
-    { c: '#ff7aa8', d: 'M560 -20 V150 Q560 190 520 190 H300 Q260 190 260 230 V720' },
-  ];
-  const stops = [
-    [260, 290], [460, 290], [340, 370], [260, 370], [340, 290],
-  ];
-  return (
-    <svg viewBox="0 0 700 700" preserveAspectRatio="xMidYMid slice" className="absolute inset-0 h-full w-full" aria-hidden>
-      {lines.map((l, i) => (
-        <motion.path
-          key={i}
-          d={l.d}
-          fill="none"
-          stroke={l.c}
-          strokeWidth="14"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          initial={{ pathLength: 0 }}
-          animate={{ pathLength: 1 }}
-          transition={{ duration: 1.4, delay: 0.15 * i, ease: [0.23, 1, 0.32, 1] }}
-        />
-      ))}
-      {stops.map(([x, y], i) => (
-        <motion.circle
-          key={i}
-          cx={x}
-          cy={y}
-          r="15"
-          fill="#111a2e"
-          stroke="#f2efe6"
-          strokeWidth="7"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 1 + i * 0.08 }}
-        />
-      ))}
-    </svg>
+      <div className="relative z-10 grid h-full lg:grid-cols-[1.15fr_1fr]">
+        <aside className="pointer-events-none hidden flex-col justify-between p-10 xl:p-14 lg:flex">
+          <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6 }}>
+            <Brand hero size={46} />
+          </motion.div>
+          <motion.div initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.9, delay: 0.2, ease: [0.23, 1, 0.32, 1] }}>
+            <p className="max-w-xl text-5xl font-extrabold leading-[1.02] tracking-[-0.035em] xl:text-6xl">
+              Your friends,
+              <br />
+              <span className="text-neon">lit up after midnight.</span>
+            </p>
+            <p className="mt-5 max-w-md text-lg leading-relaxed text-muted">
+              Messages, calls and watch parties with the people you choose. Sealed end to end, so only the two of you can read them.
+            </p>
+            <div className="mt-7 flex flex-wrap gap-2.5">
+              {FEATURES.map(({ icon: Icon, label, tone }, i) => (
+                <motion.span
+                  key={label}
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: 0.5 + i * 0.1 }}
+                  className="glass neon-edge flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold"
+                >
+                  <Icon className={cn('h-4 w-4', tone)} /> {label}
+                </motion.span>
+              ))}
+            </div>
+          </motion.div>
+        </aside>
+
+        <main className="scroll-thin flex flex-col overflow-y-auto px-4 pb-[max(2rem,env(safe-area-inset-bottom))] pt-[24dvh] sm:px-10 lg:py-10">
+          {/* my-auto centres when it fits and scrolls from the top when it does not */}
+          <div className="mx-auto my-auto w-full max-w-md">
+            <div className="mb-6 flex justify-center lg:hidden">
+              <Brand hero size={42} />
+            </div>
+            <motion.div
+              initial={{ opacity: 0, y: 30, rotateX: 18, scale: 0.96 }}
+              animate={{ opacity: 1, y: 0, rotateX: 0, scale: 1 }}
+              transition={{ duration: 0.9, ease: [0.23, 1, 0.32, 1] }}
+              style={{ transformPerspective: 1000 }}
+            >
+              <Tilt max={5} className="rounded-3xl">
+                <div className="neon-spin rounded-3xl">
+                  <div className="glass-strong rounded-3xl p-6 shadow-[0_30px_80px_-20px_rgb(0_0_0/0.9)] sm:p-8">{children}</div>
+                </div>
+              </Tilt>
+            </motion.div>
+          </div>
+        </main>
+      </div>
+    </div>
   );
 }
 
@@ -95,7 +93,7 @@ function Field({
   return (
     <label className="block">
       <span className="mb-1.5 block text-sm font-semibold text-text/85">{label}</span>
-      <div className="flex items-center gap-2 rounded-lg border border-line bg-panel px-3 transition-colors focus-within:border-accent">
+      <div className="flex items-center gap-2 rounded-xl border border-line bg-bg/60 px-3 transition-all focus-within:border-accent focus-within:shadow-[0_0_0_4px_rgb(111_180_255/0.12),0_0_24px_-6px_rgb(111_180_255/0.6)]">
         <span className="text-muted">{icon}</span>
         <input {...props} className="h-11 w-full min-w-0 bg-transparent text-base outline-none placeholder:text-muted/60" />
         {right}
@@ -145,17 +143,25 @@ function GoogleStep() {
         if (live) setBusy(false);
       }
     })
-      .then(() => live && setReady(true))
+      .then((stop) => {
+        if (live) setReady(true);
+        else stop();
+        cleanup = stop;
+      })
       .catch((e) => live && setError((e as Error).message));
+    let cleanup: (() => void) | undefined;
     return () => {
       live = false;
+      cleanup?.();
     };
   }, [googleSignIn]);
 
   return (
     <>
       <div className="mb-8">
-        <h1 className="text-[28px] font-extrabold leading-tight tracking-[-0.02em]">Sign in to VSChat</h1>
+        <h1 className="text-[30px] font-extrabold leading-tight tracking-[-0.02em]">
+          Sign in to <span className="text-neon">VSChat</span>
+        </h1>
         <p className="mt-1.5 text-base text-muted">Use your Google account. New here? You'll pick a username next.</p>
       </div>
 
@@ -195,7 +201,9 @@ function pinStrength(pin: string) {
 
 function SetupStep() {
   const { pendingSetup, completeSetup, cancelSetup } = useAuth();
-  const profile = pendingSetup!.profile;
+  // Keep the first profile: the store's copy is cleared on success while this
+  // screen may still be animating out.
+  const [profile] = useState(() => pendingSetup!.profile);
   const suggested = (profile.email.split('@')[0] ?? '').toLowerCase().replace(/[^a-z0-9_.]/g, '').slice(0, 20);
   const [username, setUsername] = useState(suggested.length >= 3 ? suggested : '');
   const [displayName, setDisplayName] = useState(profile.name);
@@ -238,7 +246,9 @@ function SetupStep() {
     <>
       <div className="mb-7 flex items-center gap-4">
         {profile.picture ? (
-          <img src={profile.picture} alt="" referrerPolicy="no-referrer" className="h-16 w-16 rounded-full object-cover" />
+          <span className="neon-spin rounded-full p-[3px]">
+            <img src={profile.picture} alt="" referrerPolicy="no-referrer" className="h-16 w-16 rounded-full object-cover" />
+          </span>
         ) : (
           <Avatar user={{ displayName: displayName || '?', avatarUrl: null, accentColor: '#6fb4ff' }} size={64} />
         )}
@@ -271,7 +281,7 @@ function SetupStep() {
           placeholder="How friends see you"
         />
 
-        <div className="rounded-xl border border-line bg-panel p-4">
+        <div className="neon-edge rounded-2xl bg-panel-2/60 p-4">
           <p className="flex items-center gap-2 text-sm font-bold">
             <KeyRound className="h-4 w-4 text-accent" /> Create your secret PIN
           </p>
@@ -291,9 +301,9 @@ function SetupStep() {
             />
             <div className="-mt-1 flex gap-1">
               {[0, 1, 2, 3].map((i) => (
-                <div key={i} className="h-1 flex-1 overflow-hidden bg-line">
+                <div key={i} className="h-1.5 flex-1 overflow-hidden rounded-full bg-line">
                   <motion.div
-                    className={cn('h-full', strength <= 1 ? 'bg-dnd' : strength === 2 ? 'bg-idle' : 'bg-online')}
+                    className={cn('h-full rounded-full', strength <= 1 ? 'bg-dnd shadow-[0_0_10px_var(--color-dnd)]' : strength === 2 ? 'bg-idle shadow-[0_0_10px_var(--color-idle)]' : 'bg-online shadow-[0_0_10px_var(--color-online)]')}
                     initial={false}
                     animate={{ width: i < strength ? '100%' : '0%' }}
                   />
@@ -324,7 +334,7 @@ function SetupStep() {
         <motion.button
           whileTap={{ scale: 0.98 }}
           disabled={busy || available === false}
-          className="flex h-12 w-full items-center justify-center gap-2 rounded-lg bg-accent font-bold text-on-accent transition-colors hover:bg-accent-strong disabled:opacity-60"
+          className="btn-neon flex h-12 w-full items-center justify-center gap-2 rounded-xl font-bold disabled:opacity-60"
         >
           {busy && <Loader2 className="h-4 w-4 animate-spin" />}
           {busy ? 'Generating your encryption keys…' : 'Create account'}

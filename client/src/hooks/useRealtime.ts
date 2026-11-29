@@ -1,7 +1,10 @@
 import { useEffect } from 'react';
 import { queryClient } from '../lib/queryClient';
+import { conversationId } from '../lib/crypto';
 import { getSocket } from '../lib/socket';
-import type { ConversationSummary, FriendsResponse, PublicUser, Status, WireMessage } from '../lib/types';
+import type { ChatSettings, ConversationSummary, FriendsResponse, PublicUser, Status, WireMessage, WireTask } from '../lib/types';
+import { chatSettingsKey, RETENTION } from '../components/chat/ChatSettingsModal';
+import { useTasks } from '../store/tasks';
 import { useAuth } from '../store/auth';
 import { callSocketHandlers } from '../store/call';
 import { getFriend, useChat } from '../store/chat';
@@ -33,7 +36,35 @@ export function useRealtime() {
         chat.patchMessage(e.conversationId, e.id, { viewedAt: e.viewedAt, hasMedia: false }),
       'message:deleted': (e: { id: string; conversationId: string }) =>
         chat.patchMessage(e.conversationId, e.id, { deletedAt: new Date().toISOString(), payload: null }),
-      'messages:read': (e: { by: string; at: string }) => chat.setReadUpTo(e.by, e.at),
+      'messages:read': (e: { by: string; at: string }) => {
+        chat.setReadUpTo(e.by, e.at);
+        // Their read started the 24-hour clock on my messages: show when each one goes.
+        const me = useAuth.getState().me;
+        if (!me) return;
+        const convId = conversationId(me.id, e.by);
+        const expires = new Date(new Date(e.at).getTime() + 24 * 60 * 60 * 1000).toISOString();
+        for (const m of useChat.getState().convs[convId]?.messages ?? []) {
+          if (m.senderId === me.id && !m.readAt && m.createdAt <= e.at) {
+            chat.patchMessage(convId, m.id, { readAt: e.at, ...(m.retention === 'AFTER_SEEN_24H' ? { expiresAt: expires } : {}) });
+          }
+        }
+      },
+      'message:expired': (e: { conversationId: string; ids: string[] }) => {
+        chat.removeIds(e.conversationId, e.ids);
+        void queryClient.invalidateQueries({ queryKey: ['stars'] });
+      },
+      'chat:settings': (e: ChatSettings & { conversationId: string }) => {
+        const me = useAuth.getState().me;
+        if (!me) return;
+        const [a, b] = e.conversationId.split(':');
+        const friendId = a === me.id ? b : a;
+        queryClient.setQueryData(chatSettingsKey(friendId), { retention: e.retention, updatedById: e.updatedById, updatedAt: e.updatedAt });
+        if (e.updatedById !== me.id) {
+          toast({ title: `${getFriend(friendId)?.displayName ?? 'Your friend'} changed the chat setting`, body: RETENTION[e.retention].short, tone: 'info' });
+        }
+      },
+      'task:upsert': (t: WireTask) => void useTasks.getState().applyRemote(t),
+      'task:deleted': (e: { id: string; conversationId: string }) => useTasks.getState().applyDeleted(e),
       typing: (e: { from: string; typing: boolean }) => chat.setTyping(e.from, e.typing),
       'presence:update': (e: { userId: string; status: Status }) => patchFriend(e.userId, { status: e.status }),
       'profile:update': (u: PublicUser) => u && patchFriend(u.id, u),

@@ -77,3 +77,25 @@ export function playLeave() {
 export function unlockAudio() {
   void audio().resume().catch(() => {});
 }
+
+/** Task alarm / finished timer: an insistent rising triple beep until stopped. */
+export function playAlarm() {
+  const stopSound = loop((t) => {
+    for (let i = 0; i < 3; i++) tone([880 + i * 110, 1320 + i * 165], t + i * 0.22, 0.16, 0.09);
+  }, 1100);
+  const vib = navigator.vibrate ? window.setInterval(() => navigator.vibrate?.([200, 100, 200]), 1100) : 0;
+  return () => {
+    stopSound();
+    clearInterval(vib);
+    navigator.vibrate?.(0);
+  };
+}
+
+/** Gentle reminder chime (plays once). */
+export function playChime() {
+  const c = audio();
+  void c.resume().catch(() => {});
+  const t = c.currentTime + 0.02;
+  tone([1046.5], t, 0.18, 0.06);
+  tone([1318.5], t + 0.16, 0.3, 0.06);
+}

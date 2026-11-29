@@ -26,7 +26,8 @@ export function Avatar({ user, size = 40, status, ring = 'var(--color-panel)', c
           className="flex h-full w-full items-center justify-center rounded-full font-extrabold leading-none"
           style={{
             // Route bullet: the friend's own colour, flat, with ink chosen for contrast.
-            background: user.accentColor ?? '#6fb4ff',
+            background: `radial-gradient(circle at 30% 25%, rgb(255 255 255 / 0.45), transparent 55%), ${user.accentColor ?? '#6fb4ff'}`,
+            boxShadow: `inset 0 -${size / 10}px ${size / 5}px rgb(0 0 0 / 0.25), 0 0 ${size / 3}px -${size / 10}px ${user.accentColor ?? '#6fb4ff'}`,
             color: inkFor(user.accentColor ?? '#6fb4ff'),
             fontSize: size * 0.44,
             paddingTop: size * 0.06,
@@ -43,7 +44,7 @@ export function Avatar({ user, size = 40, status, ring = 'var(--color-panel)', c
             height: dot,
             right: -1,
             bottom: -1,
-            boxShadow: `0 0 0 ${Math.max(2, size / 16)}px ${ring}`,
+            boxShadow: `0 0 0 ${Math.max(2, size / 16)}px ${ring}${STATUS_GLOW[status] ? `, 0 0 10px 1px ${STATUS_GLOW[status]}` : ''}`,
           }}
           title={status}
         />
@@ -51,6 +52,8 @@ export function Avatar({ user, size = 40, status, ring = 'var(--color-panel)', c
     </div>
   );
 }
+
+const STATUS_GLOW: Partial<Record<string, string>> = { ONLINE: '#3ad07a', IDLE: '#f0a13a', DND: '#ff5d50' };
 
 /** Dark ink on light route colours, light ink on dark ones. */
 function inkFor(hex: string) {

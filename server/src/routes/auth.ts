@@ -74,6 +74,24 @@ export async function authRoutes(app: FastifyInstance, opts: AuthRouteOptions) {
   const verifyGoogle = opts.verifyGoogle ?? verifyGoogleCredential;
   const fetchAvatar = opts.fetchAvatar ?? fetchGoogleAvatar;
   const googleReady = () => !!opts.verifyGoogle || !!env.GOOGLE_CLIENT_ID;
+
+  /** Copies a Google profile photo into our own storage; null if there is none or it fails.
+   *  The account works without a picture, so failures are logged, never thrown. */
+  async function copyGoogleAvatar(userId: string, picture: string | null): Promise<string | null> {
+    if (!picture) return null;
+    const img = await fetchAvatar(picture);
+    const type = img ? sniffImage(img) : null;
+    if (!img || !type) {
+      app.log.warn({ userId }, 'Google avatar: download failed or not an image');
+      return null;
+    }
+    try {
+      return await uploadPublic(`${userId}/avatar-${crypto.randomBytes(6).toString('hex')}.${IMAGE_EXT[type]}`, img, type);
+    } catch (err) {
+      app.log.warn({ userId, err: (err as Error).message }, 'Google avatar: upload failed');
+      return null;
+    }
+  }
   const strict = { config: { rateLimit: { max: 10, timeWindow: '1 minute' } } };
 
   /** Public client config (the Google client id is public by design). */
@@ -112,7 +130,12 @@ export async function authRoutes(app: FastifyInstance, opts: AuthRouteOptions) {
     }
 
     if (user) {
-      const me = await prisma.user.findUniqueOrThrow({ where: { id: user.id }, select: meSelect });
+      let me = await prisma.user.findUniqueOrThrow({ where: { id: user.id }, select: meSelect });
+      // No picture yet (e.g. the copy at sign-up failed): fall back to the Google photo.
+      if (!me.avatarUrl) {
+        const url = await copyGoogleAvatar(me.id, googlePhotoUrl(id.picture));
+        if (url) me = await prisma.user.update({ where: { id: me.id }, data: { avatarUrl: url }, select: meSelect });
+      }
       await issueRefresh(reply, me.id, req.headers['user-agent']);
       return { accessToken: signAccess(me), user: me };
     }
@@ -153,18 +176,8 @@ export async function authRoutes(app: FastifyInstance, opts: AuthRouteOptions) {
     });
 
     // Default profile picture: a copy of the Google photo, stored with our own upload checks.
-    if (claims.picture) {
-      const img = await fetchAvatar(claims.picture);
-      const type = img ? sniffImage(img) : null;
-      if (img && type) {
-        try {
-          const url = await uploadPublic(`${user.id}/avatar-${crypto.randomBytes(6).toString('hex')}.${IMAGE_EXT[type]}`, img, type);
-          user = await prisma.user.update({ where: { id: user.id }, data: { avatarUrl: url }, select: meSelect });
-        } catch {
-          /* the account works without a picture; they can upload one later */
-        }
-      }
-    }
+    const avatarUrl = await copyGoogleAvatar(user.id, claims.picture);
+    if (avatarUrl) user = await prisma.user.update({ where: { id: user.id }, data: { avatarUrl }, select: meSelect });
 
     await issueRefresh(reply, user.id, req.headers['user-agent']);
     return { accessToken: signAccess(user), user };

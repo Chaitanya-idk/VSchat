@@ -3,7 +3,7 @@
   "short_name": "VSChat",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#0d1424",
-  "theme_color": "#0d1424",
+  "background_color": "#050812",
+  "theme_color": "#050812",
   "icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
 }

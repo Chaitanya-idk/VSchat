@@ -17,18 +17,18 @@ export function SettingsModal({ open, onClose }: { open: boolean; onClose(): voi
   return (
     <Modal open={open} onClose={onClose} className="sm:max-w-2xl">
       <div className="flex flex-col sm:flex-row">
-        <nav className="flex gap-1 border-b border-line p-3 sm:w-48 sm:flex-col sm:border-b-0 sm:border-r">
+        <nav className="no-scrollbar flex gap-1 overflow-x-auto border-b border-line p-3 pr-14 sm:w-48 sm:flex-col sm:overflow-visible sm:border-b-0 sm:border-r sm:pr-3">
           {(
             [
-              ['profile', 'My profile', User],
-              ['privacy', 'Privacy & safety', ShieldCheck],
+              ['profile', 'My profile', 'Profile', User],
+              ['privacy', 'Privacy & safety', 'Privacy', ShieldCheck],
             ] as const
-          ).map(([id, label, Icon]) => (
+          ).map(([id, label, short, Icon]) => (
             <button
               key={id}
               onClick={() => setTab(id)}
               className={cn(
-                'relative flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium transition',
+                'relative flex shrink-0 items-center gap-2 whitespace-nowrap rounded-xl px-3 py-2.5 text-sm font-medium transition sm:py-2',
                 tab === id ? 'text-text' : 'text-muted hover:text-text',
               )}
             >
@@ -36,12 +36,15 @@ export function SettingsModal({ open, onClose }: { open: boolean; onClose(): voi
                 <motion.span layoutId="settings-tab" className="absolute inset-0 rounded-xl bg-elevated" />
               )}
               <Icon className="relative h-4 w-4" />
-              <span className="relative">{label}</span>
+              <span className="relative sm:hidden">{short}</span>
+              <span className="relative hidden sm:inline">{label}</span>
             </button>
           ))}
           <LogoutButton />
         </nav>
-        <div className="flex-1 p-5">{tab === 'profile' ? <ProfileTab /> : <PrivacyTab />}</div>
+        <div className="min-w-0 flex-1 p-5">
+          {tab === 'profile' ? <ProfileTab /> : <PrivacyTab />}
+        </div>
       </div>
     </Modal>
   );
@@ -52,9 +55,11 @@ function LogoutButton() {
   return (
     <button
       onClick={() => logout()}
-      className="ml-auto flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium text-dnd transition hover:bg-dnd/10 sm:ml-0 sm:mt-auto"
+      aria-label="Log out"
+      className="flex shrink-0 items-center gap-2 whitespace-nowrap rounded-xl px-3 py-2.5 text-sm font-medium text-dnd transition hover:bg-dnd/10 sm:mt-auto sm:py-2"
     >
-      <LogOut className="h-4 w-4" /> Log out
+      <LogOut className="h-4 w-4" />
+      <span className="hidden sm:inline">Log out</span>
     </button>
   );
 }
@@ -177,7 +182,7 @@ function ProfileTab() {
         animate={{ opacity: dirty ? 1 : 0.5 }}
         disabled={!dirty || saving}
         onClick={save}
-        className="mt-6 flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-accent font-semibold text-on-accent transition hover:brightness-110"
+        className="mt-6 flex h-11 w-full items-center justify-center gap-2 btn-neon rounded-xl font-semibold"
       >
         {saving && <Loader2 className="h-4 w-4 animate-spin" />} Save changes
       </motion.button>

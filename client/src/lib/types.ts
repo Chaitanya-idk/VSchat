@@ -46,8 +46,51 @@ export interface WireMessage {
   readAt: string | null;
   editedAt: string | null;
   deletedAt: string | null;
+  retention: Retention;
+  expiresAt: string | null;
+  starred: boolean; // starred by me
   createdAt: string;
 }
+
+/** How long messages in a chat live (stamped on each message when sent). */
+export type Retention = 'KEEP' | 'AFTER_SEEN_24H' | 'DISAPPEARING';
+
+export interface ChatSettings {
+  retention: Retention;
+  updatedById: string | null;
+  updatedAt: string | null;
+}
+
+export interface StarredItem {
+  starredAt: string;
+  friendId: string;
+  message: WireMessage;
+}
+
+/** Shared planner task as stored on the server (title/notes are sealed). */
+export interface WireTask {
+  id: string;
+  conversationId: string;
+  ciphertext: string;
+  iv: string;
+  done: boolean;
+  dueAt: string | null;
+  remindAt: string | null;
+  alarm: boolean;
+  timerEndsAt: string | null;
+  timerSeconds: number | null;
+  createdById: string;
+  updatedById: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface TaskContent {
+  title: string;
+  notes: string;
+}
+
+export interface Task extends WireTask, TaskContent {}
 
 export interface MediaPayload {
   t: 'image';

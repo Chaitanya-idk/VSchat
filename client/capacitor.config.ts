@@ -20,7 +20,7 @@ const config: CapacitorConfig = {
   appId: 'app.vschat.chat',
   appName: 'VSChat',
   webDir: 'dist',
-  backgroundColor: '#0b0b12',
+  backgroundColor: '#050812',
   server: url ? { url, cleartext: false, androidScheme: 'https' } : { androidScheme: 'https' },
   android: { allowMixedContent: false },
   ios: { contentInset: 'never', limitsNavigationsToAppBoundDomains: false },

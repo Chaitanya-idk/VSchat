@@ -1,8 +1,9 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowLeft, Check, Loader2, MessageCircle, UserPlus, Users, X } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Avatar } from '../components/ui/Avatar';
+import { Tilt } from '../components/fx/Tilt';
 import { useProfileModal } from '../components/profile/ProfileModal';
 import { useFriends } from '../hooks/useData';
 import { api, ApiError } from '../lib/api';
@@ -15,7 +16,8 @@ type Tab = 'online' | 'all' | 'pending' | 'add';
 
 export function FriendsPage() {
   const { data, isLoading } = useFriends();
-  const [tab, setTab] = useState<Tab>('online');
+  const [params] = useSearchParams();
+  const [tab, setTab] = useState<Tab>(() => (params.get('tab') === 'add' ? 'add' : 'online'));
   const friends = data?.friends ?? [];
   const online = friends.filter((f) => f.status !== 'OFFLINE');
   const pendingCount = (data?.incoming.length ?? 0) + (data?.outgoing.length ?? 0);
@@ -29,33 +31,42 @@ export function FriendsPage() {
 
   return (
     <div className="flex h-full flex-col">
-      <header className="flex h-16 shrink-0 items-center gap-3 border-b border-line bg-panel px-3 sm:px-5">
-        <Link to="/app" className="rounded-lg p-1.5 text-muted hover:bg-elevated md:hidden" aria-label="Back">
+      <header className="glass relative z-10 flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2 sm:h-16 sm:flex-nowrap sm:px-5 sm:py-0">
+        <span className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent via-accent/50 to-transparent" />
+        <Link to="/app" className="-ml-1 grid h-11 w-11 shrink-0 place-items-center rounded-xl text-muted hover:bg-elevated md:hidden" aria-label="Back">
           <ArrowLeft className="h-5 w-5" />
         </Link>
-        <Users className="h-5 w-5 text-muted" />
+        <Users className="h-5 w-5 text-accent drop-shadow-[0_0_8px_rgb(111_180_255/0.8)]" />
         <h1 className="text-base font-bold">Friends</h1>
-        <div className="scroll-thin -mx-1 ml-2 flex gap-1 overflow-x-auto px-1">
+        <div className="no-scrollbar order-last grid w-full grid-cols-4 gap-1 sm:order-none sm:ml-2 sm:flex sm:w-auto sm:overflow-x-auto">
           {tabs.map(([id, label, count]) => (
             <button
               key={id}
               onClick={() => setTab(id)}
               className={cn(
-                'relative shrink-0 rounded-md px-3 py-1.5 text-sm font-semibold transition-colors',
+                'relative shrink-0 rounded-md px-2 py-2.5 text-sm font-semibold transition-colors sm:px-3 sm:py-1.5',
                 id === 'add'
                   ? tab === id
                     ? 'text-accent'
-                    : 'bg-accent font-semibold text-on-accent hover:bg-accent-strong'
+                    : 'btn-neon font-semibold'
                   : tab === id
                     ? 'text-text'
                     : 'text-muted hover:text-text',
               )}
             >
-              {tab === id && <motion.span layoutId="friends-tab" className="absolute inset-0 rounded-md bg-elevated" />}
-              <span className="relative flex items-center gap-1.5">
-                {label}
+              {tab === id && <motion.span layoutId="friends-tab" className="absolute inset-0 rounded-md bg-accent/12 shadow-[inset_0_0_0_1px_rgb(111_180_255/0.35),0_0_18px_-6px_rgb(111_180_255/0.9)]" />}
+              <span className="relative flex items-center justify-center gap-1.5 whitespace-nowrap">
+                {id === 'add' ? (
+                  <>
+                    <UserPlus className="h-4 w-4 sm:hidden" />
+                    <span className="sm:hidden">Add</span>
+                    <span className="hidden sm:inline">{label}</span>
+                  </>
+                ) : (
+                  label
+                )}
                 {id === 'pending' && !!count && (
-                  <span className="tabular rounded-full bg-dnd px-1.5 text-xs font-bold leading-4 text-white">{count}</span>
+                  <span className="tabular rounded-full bg-dnd px-1.5 text-xs font-bold leading-4 text-white shadow-[0_0_10px_var(--color-dnd)]">{count}</span>
                 )}
               </span>
             </button>
@@ -98,8 +109,8 @@ function ActiveNow({ friends }: { friends: PublicUser[] }) {
   const navigate = useNavigate();
   const busy = friends.filter((f) => f.activityName || f.customStatus);
   return (
-    <aside className="scroll-thin hidden w-[340px] shrink-0 overflow-y-auto border-l border-line px-5 py-5 xl:block">
-      <h2 className="text-lg font-extrabold">Active now</h2>
+    <aside className="glass scroll-thin hidden w-[340px] shrink-0 overflow-y-auto border-l border-white/[0.06] px-5 py-5 xl:block">
+      <h2 className="text-lg font-extrabold"><span className="text-neon">Active now</span></h2>
       {busy.length === 0 ? (
         <div className="mt-6 text-center">
           <p className="font-semibold">It's quiet for now…</p>
@@ -114,9 +125,10 @@ function ActiveNow({ friends }: { friends: PublicUser[] }) {
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: i * 0.04, duration: 0.25, ease: [0.23, 1, 0.32, 1] }}
             >
+              <Tilt max={9} className="rounded-2xl">
               <button
                 onClick={() => navigate(`/app/dm/${f.id}`)}
-                className="w-full rounded-xl border border-line bg-panel p-3.5 text-left transition-colors hover:border-accent/60"
+                className="neon-edge w-full rounded-2xl bg-panel-2/70 p-3.5 text-left transition-shadow hover:shadow-[0_0_30px_-8px_rgb(111_180_255/0.7)]"
               >
                 <div className="flex items-center gap-3">
                   <Avatar user={f} size={40} status={f.status} ring="var(--color-panel)" />
@@ -128,6 +140,7 @@ function ActiveNow({ friends }: { friends: PublicUser[] }) {
                   </div>
                 </div>
               </button>
+              </Tilt>
             </motion.li>
           ))}
         </ul>
@@ -159,11 +172,11 @@ function FriendList({
     return (
       <div className="space-y-2">
         {[0, 1, 2].map((i) => (
-          <div key={i} className="h-14 animate-pulse rounded-lg bg-panel" />
+          <div key={i} className="h-14 animate-pulse rounded-xl bg-accent/10" />
         ))}
       </div>
     );
-  if (!list.length) return <Empty text={empty} action={<button onClick={onAdd} className="mt-5 rounded-lg bg-accent px-4 py-2 text-sm font-bold text-on-accent transition-colors hover:bg-accent-strong">Add a friend</button>} />;
+  if (!list.length) return <Empty text={empty} action={<button onClick={onAdd} className="btn-neon mt-6 rounded-xl px-5 py-2.5 text-sm font-bold">Add a friend</button>} />;
   return (
     <>
       <Section title={title} />
@@ -174,10 +187,10 @@ function FriendList({
             initial={{ opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: Math.min(i * 0.03, 0.3) }}
-            className="group flex cursor-pointer items-center gap-3 rounded-lg border-b border-line/60 px-3 py-2.5 transition-colors last:border-b-0 hover:bg-panel"
+            className="group flex cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 transition-all duration-200 hover:translate-x-1 hover:bg-white/[0.04] hover:shadow-[inset_0_0_0_1px_rgb(111_180_255/0.15)]"
             onClick={() => openProfile(f.id)}
           >
-            <Avatar user={f} size={42} status={f.status} ring="var(--color-bg)" />
+            <Avatar user={f} size={42} status={f.status} ring="var(--color-panel)" />
             <div className="min-w-0 flex-1">
               <p className="truncate font-semibold">
                 {f.displayName} <span className="text-sm font-normal text-muted opacity-0 transition group-hover:opacity-100">@{f.username}</span>
@@ -196,7 +209,7 @@ function FriendList({
                 navigate(`/app/dm/${f.id}`);
               }}
               aria-label="Message"
-              className="rounded-full bg-panel-2 p-2.5 text-muted transition hover:text-text group-hover:bg-elevated"
+              className="rounded-full bg-panel-2 p-2.5 text-muted transition group-hover:bg-accent/15 group-hover:text-accent group-hover:shadow-[0_0_16px_-4px_rgb(111_180_255/0.9)]"
             >
               <MessageCircle className="h-4 w-4" />
             </button>
@@ -229,7 +242,7 @@ function Pending({ incoming, outgoing, total }: { incoming: FriendRequest[]; out
       initial={{ opacity: 0, x: -10 }}
       animate={{ opacity: 1, x: 0 }}
       exit={{ opacity: 0, x: 30 }}
-      className="flex items-center gap-3 rounded-lg px-3 py-2.5 transition-colors hover:bg-panel"
+      className="flex items-center gap-3 rounded-xl px-3 py-2.5 transition-colors hover:bg-white/[0.04]"
     >
       <Avatar user={r.user} size={42} />
       <div className="min-w-0 flex-1">
@@ -303,12 +316,12 @@ function AddFriend() {
 
   return (
     <div className="max-w-2xl">
-      <h2 className="text-lg font-bold">Add friend</h2>
+      <h2 className="text-2xl font-extrabold tracking-tight"><span className="text-neon">Add friend</span></h2>
       <p className="mt-1 text-sm text-muted">You can add friends with their VSChat username.</p>
       <form
         onSubmit={submit}
         className={cn(
-          'mt-4 flex items-center gap-2 rounded-2xl border bg-bg/60 p-2 pl-4 transition focus-within:ring-4',
+          'glass mt-4 flex items-center gap-2 rounded-2xl border p-2 pl-4 transition focus-within:ring-4 focus-within:shadow-[0_0_40px_-10px_rgb(111_180_255/0.7)]',
           state?.tone === 'err'
             ? 'border-dnd focus-within:ring-dnd/15'
             : state?.tone === 'ok'
@@ -328,7 +341,7 @@ function AddFriend() {
         <motion.button
           whileTap={{ scale: 0.96 }}
           disabled={!username || busy}
-          className="flex h-10 items-center gap-2 rounded-xl bg-accent px-4 text-sm font-semibold text-on-accent transition disabled:opacity-50"
+          className="btn-neon flex h-10 items-center gap-2 rounded-xl px-4 text-sm font-semibold disabled:opacity-50"
         >
           {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <UserPlus className="h-4 w-4" />}
           <span className="hidden sm:inline">Send request</span>
@@ -353,12 +366,12 @@ function AddFriend() {
 function Empty({ text, action }: { text: string; action?: React.ReactNode }) {
   return (
     <div className="flex flex-col items-center justify-center py-20 text-center">
-      {/* Two stations with no line between them yet. */}
-      <svg viewBox="0 0 120 32" className="h-8 w-[120px]" aria-hidden>
-        <path d="M18 16h84" stroke="var(--color-line)" strokeWidth="6" strokeLinecap="round" strokeDasharray="2 12" />
-        <circle cx="16" cy="16" r="9" fill="var(--color-bg)" stroke="var(--color-accent)" strokeWidth="5" />
-        <circle cx="104" cy="16" r="9" fill="var(--color-bg)" stroke="var(--color-muted)" strokeWidth="5" />
-      </svg>
+      {/* Two glowing stations with no line between them yet. */}
+      <div className="float-y relative flex h-24 w-56 items-center justify-between" style={{ perspective: 600 }}>
+        <span className="orb h-14 w-14" />
+        <span className="absolute inset-x-14 top-1/2 h-[3px] -translate-y-1/2 bg-[repeating-linear-gradient(90deg,rgb(111_180_255/0.8)_0_6px,transparent_6px_16px)] shadow-[0_0_12px_rgb(111_180_255/0.6)]" />
+        <span className="h-14 w-14 rounded-full border-2 border-dashed border-violet/60 shadow-[0_0_24px_-4px_var(--color-violet)]" />
+      </div>
       <p className="mt-5 max-w-xs text-base text-muted">{text}</p>
       {action}
     </div>

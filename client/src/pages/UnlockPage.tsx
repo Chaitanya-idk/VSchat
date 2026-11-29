@@ -28,11 +28,10 @@ export function UnlockPage() {
   return (
     <AuthShell>
       <div className="flex flex-col items-center text-center">
-        <Avatar user={me} size={72} />
-        <h1 className="mt-4 text-xl font-bold">Unlock your messages</h1>
+        <span className="neon-spin float-y rounded-full p-[3px]"><Avatar user={me} size={72} /></span>
+        <h1 className="mt-5 text-2xl font-extrabold tracking-tight">Unlock your <span className="text-neon">messages</span></h1>
         <p className="mt-1 text-sm text-muted">
           Enter your secret PIN to decrypt your messages on this device, <span className="text-text">@{me.username}</span>.
-          <span className="mt-2 block text-xs">Created your account before Google sign-in? Your PIN is your old password.</span>
         </p>
       </div>
       <form onSubmit={submit} className="mt-6 space-y-3">
@@ -52,7 +51,7 @@ export function UnlockPage() {
         {error && <p className="text-sm text-dnd">{error}</p>}
         <button
           disabled={busy || !pw}
-          className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-accent font-semibold text-on-accent transition hover:brightness-110 disabled:opacity-50"
+          className="btn-neon flex h-12 w-full items-center justify-center gap-2 rounded-xl font-bold disabled:opacity-50"
         >
           {busy && <Loader2 className="h-4 w-4 animate-spin" />} Unlock
         </button>

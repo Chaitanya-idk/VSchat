@@ -133,7 +133,7 @@ export function StatusMenu({ open, onClose }: { open: boolean; onClose(): void }
             <button
               disabled={!statusDirty}
               onClick={() => void saveStatus()}
-              className="h-8 rounded-lg bg-accent px-3 text-sm font-bold text-on-accent transition-colors hover:bg-accent-strong disabled:opacity-40"
+              className="h-8 btn-neon rounded-lg px-3 text-sm font-bold disabled:opacity-40"
             >
               Save
             </button>
@@ -170,7 +170,7 @@ export function StatusMenu({ open, onClose }: { open: boolean; onClose(): void }
             <button
               disabled={!actName.trim()}
               onClick={() => void saveActivity()}
-              className="rounded-lg bg-accent px-3 text-sm font-bold text-on-accent transition-colors hover:bg-accent-strong disabled:opacity-40"
+              className="btn-neon rounded-lg px-3 text-sm font-bold disabled:opacity-40"
             >
               Set
             </button>

@@ -3,7 +3,11 @@ import { env } from './env.js';
 
 const memory = env.STORAGE_DRIVER === 'memory';
 
-export const supabase = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, {
+// The dashboard also shows the REST endpoint (…supabase.co/rest/v1/); the client needs only the
+// project origin and appends its own paths, so trim anything after the host.
+const supabaseUrl = env.SUPABASE_URL.trim().replace(/\/(rest|storage|auth)\/v1\/?$/, '').replace(/\/+$/, '');
+
+export const supabase = createClient(supabaseUrl, env.SUPABASE_SERVICE_ROLE_KEY, {
   auth: { persistSession: false },
 });
 
